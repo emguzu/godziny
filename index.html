@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Godziny</title>
+<meta name="description" content="Godziny — ewidencja czasu pracy i rozliczenie wynagrodzeń.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#F3F1EC">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Godziny">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="app.css">
+<script>
+/* Motyw ustawiany przed pierwszym rysowaniem, żeby ekran nie mignął. */
+(function () {
+  try {
+    var m = localStorage.getItem('godziny.motyw') || 'light';
+    var c = m === 'dark' || (m === 'system' && matchMedia('(prefers-color-scheme:dark)').matches);
+    document.documentElement.dataset.theme = c ? 'dark' : 'light';
+    if (c) document.querySelector('meta[name="theme-color"]').content = '#0E1114';
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+<div id="app"></div>
+<div id="warstwy"></div>
+<noscript><p style="padding:24px">Aplikacja Godziny wymaga włączonej obsługi JavaScript.</p></noscript>
+<script src="config.js"></script>
+<script src="js/util.js"></script>
+<script src="js/api.js"></script>
+<script src="js/store.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/dzien.js"></script>
+<script src="js/miesiac.js"></script>
+<script src="js/rozliczenie.js"></script>
+<script src="js/admin.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
