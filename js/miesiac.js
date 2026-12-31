@@ -9,7 +9,7 @@
   G.naglMies = function (dodatek) {
     const s = st(), t = new Date(), biez = s.rok === t.getFullYear() && s.mies === t.getMonth() + 1, zam = G.mies(ymk()).zamkniety;
     return '<header class="nagl"><div class="nagl-w"><button type="button" class="b b-ik b-56" data-a="miesPop" aria-label="Poprzedni miesiąc">' + G.ik('lewo') + '</button>' +
-      '<h1 class="nagl-t">' + (zam ? G.ik('klodka') + '<span class="sr">Zamknięty: </span>' : '') + G.fmtMies(s.rok, s.mies) + '</h1>' +
+      '<h1 class="nagl-h1"><span class="nagl-t">' + (zam ? G.ik('klodka') + '<span class="sr">Zamknięty: </span>' : '') + G.fmtMies(s.rok, s.mies) + '</span></h1>' +
       '<button type="button" class="b b-ik b-56" data-a="miesNast" aria-label="Następny miesiąc">' + G.ik('prawo') + '</button>' +
       (biez ? '' : '<button type="button" class="b b-dr" data-a="miesBiez">Bieżący</button>') + '<span class="rozp"></span>' + (dodatek || '') + G.pigulka() + '</div></header>';
   };
@@ -41,11 +41,11 @@
     return G.fmtH(w.godz_podst) + (w.godz_nadg ? '<sup>+' + G.fmtH(w.godz_nadg) + '</sup>' : '');
   }
   function ariaKom(p, d, w) {
-    const kiedy = (+d.slice(8)) + ' ' + G.MIES_D[+d.slice(5, 7) - 1];
+    const sw = G.swieto(d), kiedy = (+d.slice(8)) + ' ' + G.MIES_D[+d.slice(5, 7) - 1] + (sw ? ' (' + sw + ')' : '');
     return G.nazwa(p) + ', ' + kiedy + ', ' + (!w ? 'brak wpisu' : w.status !== 'praca' ? G.ST_N[w.status].toLowerCase() : G.fmtH(G.razemH(w)) + ' godzin' + (w.godz_nadg ? ', w tym ' + G.fmtH(w.godz_nadg) + ' nadgodzin' : ''));
   }
   function infoKom(pid, d) {
-    const w = G.wpis(pid, d), p = G.prac(pid), pre = esc(G.nazwa(p)) + ' · ' + G.fmtDK(d) + ' · ';
+    const w = G.wpis(pid, d), p = G.prac(pid), sw = G.swieto(d), pre = esc(G.nazwa(p)) + ' · ' + G.fmtDK(d) + (sw ? ' · ' + esc(sw) : '') + ' · ';
     if (!w) return pre + 'brak wpisu';
     if (w.status !== 'praca') return pre + G.ST_N[w.status] + (w.uwagi ? ' · ' + esc(w.uwagi) : '');
     return pre + (w.start_t || w.koniec_t ? (w.start_t ? G.fmtT(w.start_t) : '…') + '–' + (w.koniec_t ? G.fmtT(w.koniec_t) : '…') + ' · przerwa ' + w.przerwa_min + ' min · ' : G.reczny(w) ? 'ręcznie · ' : '') +
@@ -124,35 +124,38 @@
     const ma = new Set(Object.keys(m.wpisy).map(x => x.slice(0, -11)));
     const os = G.widoczni(p => ma.has(p.id));
     dni = G.listaDni(s.rok, s.mies); rz = os.map(p => p.id);
+    /* Dni wolne: weekendy i święta mają to samo tło; święto dodatkowo nazwę w nagłówku kolumny (title i aria-label). */
+    const swt = {}, wolne = {};
+    dni.forEach(d => { swt[d] = G.swieto(d); wolne[d] = !G.roboczy(d); });
     const wiersze = G.rozlicz(os, G.wpisyMies(k), wl ? m.zaliczki : [], S.ust), mapa = {};
     wiersze.forEach(r => { mapa[r.p.id] = r; });
     const sumy = (r, th) => { const t = th ? 'th' : 'td'; return '<' + t + ' class="s-s s-1" style="--pr:' + (wl ? 312 : 216) + 'px">' + G.fmtH(r.podst) + '</' + t + '><' + t + ' class="s-s nadg" style="--pr:' + (wl ? 240 : 144) + 'px">' + G.fmtH(r.rob) + '</' + t + '><' + t + ' class="s-s nadg" style="--pr:' + (wl ? 168 : 72) + 'px">' + G.fmtH(r.week) + '</' + t + '><' + t + ' class="s-s s-r" style="--pr:' + (wl ? 96 : 0) + 'px">' + G.fmtH(r.razem) + '</' + t + '>' + (wl ? '<' + t + ' class="s-s s-kw" style="--pr:0px">' + (r.wyn == null ? '—' : G.lok.oko ? G.fmtLiczba(r.wyn, 2) : '•••') + '</' + t + '>' : ''); };
-    let h = '<div class="siatka-w" data-k="' + k + '|' + G.lok.grupa + '"><table class="siatka' + (zam ? ' zamk' : '') + '" role="grid" aria-label="Godziny: ' + G.fmtMies(s.rok, s.mies) + '"><thead><tr><th class="s-n" role="columnheader">Pracownik</th>' +
-      dni.map(d => { const dt = G.data(d).getDay(); return '<th role="columnheader" class="s-d' + (dt % 6 === 0 ? ' wk' : '') + (d === dz ? ' dzis' : '') + (dt === 1 ? ' pn' : '') + '" data-d="' + d + '"><small>' + G.DNI_KR[dt] + '</small><b>' + (+d.slice(8)) + '</b></th>'; }).join('') +
+    let h = '<div class="siatka-w" data-k="' + k + '|' + G.lok.grupa + '"><table class="siatka' + (zam ? ' zamk' : '') + '" role="grid" aria-label="Godziny: ' + G.fmtMies(s.rok, s.mies) + '"><thead><tr role="row"><th class="s-n" role="columnheader">Pracownik</th>' +
+      dni.map(d => { const dt = G.data(d).getDay(); return '<th role="columnheader" class="s-d' + (wolne[d] ? ' wk' : '') + (swt[d] ? ' sw' : '') + (d === dz ? ' dzis' : '') + (dt === 1 ? ' pn' : '') + '" data-d="' + d + '"' + (swt[d] ? ' title="' + esc(swt[d]) + '" aria-label="' + G.DNI[dt] + ' ' + (+d.slice(8)) + ', ' + esc(swt[d]) + '"' : '') + '><small>' + G.DNI_KR[dt] + '</small><b>' + (+d.slice(8)) + '</b></th>'; }).join('') +
       '<th class="s-s s-1" style="--pr:' + (wl ? 312 : 216) + 'px" role="columnheader">Podst.</th><th class="s-s" style="--pr:' + (wl ? 240 : 144) + 'px" role="columnheader">Nadg.</th><th class="s-s" style="--pr:' + (wl ? 168 : 72) + 'px" role="columnheader">Weekend</th><th class="s-s" style="--pr:' + (wl ? 96 : 0) + 'px" role="columnheader">Razem</th>' + (wl ? '<th class="s-s s-kw" style="--pr:0px" role="columnheader">Kwota</th>' : '') + '</tr></thead>';
     const sumaDnia = {}; dni.forEach(d => { sumaDnia[d] = 0; });
     G.GRUPY.forEach(g => {
       const lista = os.filter(p => p.grupa === g); if (!lista.length) return;
       const sg = {}; dni.forEach(d => { sg[d] = 0; });
-      h += '<tbody><tr class="s-gr"><th class="s-n" colspan="1">' + G.GRUPA_N[g] + ' <small>' + lista.length + '</small></th><td colspan="' + (dni.length + (wl ? 5 : 4)) + '"></td></tr>';
+      h += '<tbody><tr class="s-gr" role="row"><th class="s-n" colspan="1">' + G.GRUPA_N[g] + ' <small>' + lista.length + '</small></th><td colspan="' + (dni.length + (wl ? 5 : 4)) + '"></td></tr>';
       lista.forEach((p, i) => {
-        h += '<tr class="' + ((i + 1) % 5 === 0 ? 'co5' : '') + (p.aktywny ? '' : ' arch') + '"><th class="s-n" role="rowheader"><button type="button" class="lnk" data-a="osobaWidok" data-v="' + p.id + '">' + esc(G.nazwa(p)) + '</button></th>';
+        h += '<tr role="row" class="' + ((i + 1) % 5 === 0 ? 'co5' : '') + (p.aktywny ? '' : ' arch') + '"><th class="s-n" role="rowheader"><button type="button" class="lnk" data-a="osobaWidok" data-v="' + p.id + '">' + esc(G.nazwa(p)) + '</button></th>';
         dni.forEach(d => {
-          const w = m.wpisy[G.klucz(p.id, d)], wk = G.weekend(d), kk = G.klucz(p.id, d), hh = G.razemH(w);
+          const w = m.wpisy[G.klucz(p.id, d)], wk = wolne[d], kk = G.klucz(p.id, d), hh = G.razemH(w);
           sg[d] += hh; sumaDnia[d] += hh;
           h += '<td class="c' + (wk ? ' wk' : '') + (d === dz ? ' dzis' : '') + (!w && !wk && d < dz && p.aktywny ? ' brak' : '') + (G.wKolejce(p.id, d) ? ' nw' : '') + (S.bledy[kk] ? ' zle' : '') + '" role="gridcell" tabindex="-1" data-pid="' + p.id + '" data-d="' + d + '" aria-label="' + esc(ariaKom(p, d, w)) + '">' + trescKom(w) + '</td>';
         });
         h += sumy(mapa[p.id]) + '</tr>';
       });
       const sw = wiersze.filter(r => r.p.grupa === g), sm = G.sumuj(sw);
-      h += '<tr class="s-sum"><th class="s-n">' + G.GRUPA_N[g] + ' razem</th>' + dni.map(d => '<td class="' + (G.weekend(d) ? 'wk' : '') + '">' + (sg[d] ? G.fmtH(Math.round(sg[d] * 10) / 10) : '') + '</td>').join('') +
+      h += '<tr class="s-sum" role="row"><th class="s-n">' + G.GRUPA_N[g] + ' razem</th>' + dni.map(d => '<td class="' + (wolne[d] ? 'wk' : '') + '">' + (sg[d] ? G.fmtH(Math.round(sg[d] * 10) / 10) : '') + '</td>').join('') +
         sumy({ podst: sm.podst, rob: sm.nadg_rob, week: sm.nadg_week, razem: G.r2(sm.podst + sm.nadg_rob + sm.nadg_week), wyn: sm.wynagrodzenie }) + '</tr></tbody>';
     });
     const sm = G.sumuj(wiersze);
-    h += '<tfoot><tr class="s-sum s-stopka"><th class="s-n">Razem dzień</th>' + dni.map(d => '<td class="' + (G.weekend(d) ? 'wk' : '') + '">' + (sumaDnia[d] ? G.fmtH(Math.round(sumaDnia[d] * 10) / 10) : '') + '</td>').join('') +
+    h += '<tfoot><tr class="s-sum s-stopka" role="row"><th class="s-n">Razem dzień</th>' + dni.map(d => '<td class="' + (wolne[d] ? 'wk' : '') + '">' + (sumaDnia[d] ? G.fmtH(Math.round(sumaDnia[d] * 10) / 10) : '') + '</td>').join('') +
       sumy({ podst: sm.podst, rob: sm.nadg_rob, week: sm.nadg_week, razem: G.r2(sm.podst + sm.nadg_rob + sm.nadg_week), wyn: sm.wynagrodzenie }) + '</tr></tfoot></table></div>';
     return h + (G.komp ? '<p class="s-info" id="sinfo"></p>' : '<p class="s-info">Stuknij komórkę, aby wpisać godziny. Stuknij nazwisko, aby zobaczyć cały miesiąc osoby.</p>') +
-      '<p class="legenda"><span><i class="l-brak"></i> brak wpisu w dniu roboczym</span><span><em>+2</em> nadgodziny</span>' + G.STATUSY.slice(1).map(x => '<span><b class="s st-' + x + '">' + G.ST_L[x] + '</b> ' + G.ST_N[x].toLowerCase() + '</span>').join('') + '</p>';
+      '<p class="legenda"><span><i class="l-brak"></i> brak wpisu w dniu roboczym</span><span><i class="l-wk"></i> weekend i święta</span><span><em>+2</em> nadgodziny</span>' + G.STATUSY.slice(1).map(x => '<span><b class="s st-' + x + '">' + G.ST_L[x] + '</b> ' + G.ST_N[x].toLowerCase() + '</span>').join('') + '</p>';
   }
 
   function osobaWidok(m) {
@@ -163,8 +166,8 @@
     return '<div class="os-g"><button type="button" class="b b-dr" data-a="osobaWroc">' + G.ik('lewo') + ' Wróć</button><h2>' + esc(G.nazwa(p)) + '</h2></div>' +
       '<div class="os-liczby">' + licz('Podst.', r.podst) + licz('Nadg.', r.rob, 'nadg') + licz('Weekend', r.week, 'nadg') + licz('Razem', r.razem) + '</div><ul class="os-dni">' +
       G.listaDni(s.rok, s.mies).map(d => {
-        const w = m.wpisy[G.klucz(p.id, d)], o = G.opisWpisu(w);
-        return '<li class="' + (G.weekend(d) ? 'wk' : '') + (d === dz ? ' dzis' : '') + '"><button type="button" data-a="osobaDzien" data-v="' + d + '" aria-label="' + G.fmtDP(d) + ', ' + esc(o.aria) + '"><span class="os-d">' + G.fmtDK(d) + '</span><span class="os-w">' + o.l1 + '</span><span class="os-s">' + o.l2 + '</span></button>' + G.pasekZmiany(w) + '</li>';
+        const w = m.wpisy[G.klucz(p.id, d)], o = G.opisWpisu(w), sw = G.swieto(d);
+        return '<li class="' + (G.roboczy(d) ? '' : 'wk') + (d === dz ? ' dzis' : '') + '"' + (sw ? ' title="' + esc(sw) + '"' : '') + '><button type="button" data-a="osobaDzien" data-v="' + d + '" aria-label="' + G.fmtDP(d) + (sw ? ' (' + esc(sw) + ')' : '') + ', ' + esc(o.aria) + '"><span class="os-d">' + G.fmtDK(d) + '</span><span class="os-w">' + o.l1 + '</span><span class="os-s">' + (o.l2 || (sw ? esc(sw) : '')) + '</span></button>' + G.pasekZmiany(w) + '</li>';
       }).join('') + '</ul>';
   }
 

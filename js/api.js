@@ -80,7 +80,7 @@
       db.prac.forEach(p => {
         if (!p.aktywny) { if (k === 3 && dt > 0 && dt < 6) ustaw({ pracownik_id: p.id, dzien: d, status: 'praca', start_t: '06:00', koniec_t: '14:00' }); return; }
         const x = los(), teren = p.grupa !== 'produkcja';
-        if (dt === 0) return;
+        if (dt === 0 || G.swieto(d)) return; /* w niedziele i święta nikt nie pracuje */
         if (dt === 6) { if (x < (teren ? 0.22 : 0.08)) ustaw({ pracownik_id: p.id, dzien: d, status: 'praca', start_t: '07:00', koniec_t: x < 0.05 ? '15:00' : '13:00' }); return; }
         if (x < 0.035) return ustaw({ pracownik_id: p.id, dzien: d, status: 'urlop' });
         if (x < 0.06) return ustaw({ pracownik_id: p.id, dzien: d, status: 'chorobowe' });
@@ -96,7 +96,7 @@
     });
     db.prac.filter(p => p.aktywny).forEach(p => { if (los() < 0.3) db.zaliczki.push({ id: uid(), pracownik_id: p.id, dzien: G.ymZ(rm[0], rm[1]) + '-10', kwota: [300, 500, 800, 1000][Math.floor(los() * 4)], opis: los() < 0.4 ? 'gotówka' : '' }); });
   }
-  if (G.data(dzis).getDay() % 6 !== 0) db.prac.filter(p => p.aktywny && p.grupa === 'montaz').slice(0, 4).forEach(p => ustaw({ pracownik_id: p.id, dzien: dzis, status: 'praca', start_t: '07:00' }));
+  if (G.roboczy(dzis)) db.prac.filter(p => p.aktywny && p.grupa === 'montaz').slice(0, 4).forEach(p => ustaw({ pracownik_id: p.id, dzien: dzis, status: 'praca', start_t: '07:00' }));
 
   const widoczni = () => rola === 'kierownik' ? db.prac.filter(p => p.grupa === 'produkcja') : db.prac;
   const wpisyMies = (r, m) => { const pre = G.ymZ(r, m); return Object.values(db.wpisy).filter(w => w.dzien.slice(0, 7) === pre); };

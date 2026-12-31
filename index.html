@@ -2,7 +2,7 @@
 <html lang="pl" data-theme="light">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Godziny</title>
 <meta name="description" content="Godziny — ewidencja czasu pracy i rozliczenie wynagrodzeń.">
 <meta name="robots" content="noindex, nofollow">
@@ -29,6 +29,11 @@
     document.documentElement.dataset.theme = c ? 'dark' : 'light';
     if (c) document.querySelector('meta[name="theme-color"]').content = '#0E1114';
   } catch (e) {}
+  /* Układ (komp / sr / tel, niski) ustawiany przed pierwszym rysowaniem — te same warunki co ustalUklad() w app.js. */
+  var r = document.documentElement, niski = matchMedia('(orientation:landscape) and (max-height:500px)').matches;
+  var komp = matchMedia('(min-width:1024px) and (hover:hover) and (pointer:fine)').matches && !niski;
+  r.dataset.uklad = komp ? 'komp' : matchMedia('(min-width:700px)').matches ? 'sr' : 'tel';
+  if (niski) r.dataset.niski = '1';
 })();
 </script>
 </head>

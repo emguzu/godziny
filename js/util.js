@@ -28,6 +28,31 @@
   G.ymZ = (r, m) => r + '-' + p2(m);
   G.weekend = s => { const g = G.data(s).getDay(); return g === 0 || g === 6; };
   G.dniMies = (r, m) => new Date(r, m, 0).getDate();
+  /* Święta — dni ustawowo wolne od pracy w Polsce. Służą tylko do oznaczeń (tło dnia, „brak wpisu", prognoza);
+     godziny i kwoty liczy baza i dla niej święto w dniu powszednim jest zwykłym dniem roboczym (patrz G.licz). */
+  const SW_STALE = { '01-01': 'Nowy Rok', '01-06': 'Trzech Króli', '05-01': 'Święto Pracy', '05-03': 'Święto Konstytucji 3 Maja', '08-15': 'Wniebowzięcie NMP',
+    '11-01': 'Wszystkich Świętych', '11-11': 'Święto Niepodległości', '12-24': 'Wigilia', '12-25': 'Boże Narodzenie', '12-26': 'Drugi dzień Bożego Narodzenia' };
+  /* Niedziela wielkanocna w kalendarzu gregoriańskim (algorytm Meeusa/Jonesa/Butchera). */
+  G.wielkanoc = function (r) {
+    const a = r % 19, b = Math.floor(r / 100), c = r % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3),
+      h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), x = h + l - 7 * m + 114;
+    return new Date(r, Math.floor(x / 31) - 1, x % 31 + 1);
+  };
+  const swRuchome = {};
+  function ruchome(r) {
+    if (swRuchome[r]) return swRuchome[r];
+    const w = G.wielkanoc(r), o = {}, za = (n, nazwa) => { o[G.ymd(new Date(r, w.getMonth(), w.getDate() + n))] = nazwa; };
+    za(0, 'Wielkanoc'); za(1, 'Poniedziałek Wielkanocny'); za(49, 'Zielone Świątki'); za(60, 'Boże Ciało');
+    return (swRuchome[r] = o);
+  }
+  /* Nazwa święta dla dnia ('rrrr-mm-dd' albo Date) lub null. Wigilia jest dniem wolnym od 2025 r. */
+  G.swieto = function (d) {
+    const s = typeof d === 'string' ? d.slice(0, 10) : G.ymd(d), r = +s.slice(0, 4), md = s.slice(5);
+    if (md === '12-24' && r < 2025) return null;
+    return SW_STALE[md] || ruchome(r)[s] || null;
+  };
+  /* Dzień roboczy: poniedziałek–piątek i nie święto. */
+  G.roboczy = d => { const s = typeof d === 'string' ? d.slice(0, 10) : G.ymd(d); return !G.weekend(s) && !G.swieto(s); };
   G.listaDni = (r, m) => { const o = []; for (let i = 1, n = G.dniMies(r, m); i <= n; i++) o.push(r + '-' + p2(m) + '-' + p2(i)); return o; };
   G.przesunMies = (r, m, n) => { const d = new Date(r, m - 1 + n, 1); return [d.getFullYear(), d.getMonth() + 1]; };
   G.fmtDK = s => { const d = G.data(s); return G.DNI_SKR[d.getDay()] + ' ' + p2(d.getDate()) + '.' + p2(d.getMonth() + 1); };
@@ -66,7 +91,8 @@
   G.teraz = krok => { const d = new Date(), k = krok || 15; return G.zMin(Math.round((d.getHours() * 60 + d.getMinutes()) / k) * k); };
 
   /* Te same zasady co na serwerze: przerwa odejmowana, koniec < start = +24 h,
-     dzień roboczy: do normy podstawa, reszta nadgodziny; weekend: wszystko nadgodziny. */
+     dzień roboczy: do normy podstawa, reszta nadgodziny; weekend: wszystko nadgodziny.
+     Święto w dniu powszednim baza liczy jak zwykły dzień (pon.–pt.), dlatego tu jest G.weekend, a nie G.roboczy. */
   G.licz = function (w, norma) {
     const o = { pracownik_id: w.pracownik_id, dzien: w.dzien, status: w.status || 'praca', start_t: w.start_t || null, koniec_t: w.koniec_t || null,
       przerwa_min: Math.max(0, Math.min(600, Math.round(+w.przerwa_min || 0))), godz_podst: +w.godz_podst || 0, godz_nadg: +w.godz_nadg || 0, uwagi: w.uwagi || '' };
@@ -93,6 +119,8 @@
   G.reczny = w => !!(w && w.status === 'praca' && !w.start_t && !w.koniec_t && (w.godz_podst + w.godz_nadg) > 0);
   G.razemH = w => w ? r2((+w.godz_podst || 0) + (+w.godz_nadg || 0)) : 0;
 
+  /* Wynagrodzenie z godzin: podstawowe × stawka, nadgodziny robocze i weekendowe × stawka × mnożnik. */
+  G.wynagr = (podst, rob, week, stawka, ust) => r2(podst * stawka + rob * stawka * ust.mnoznik_nadg + week * stawka * ust.mnoznik_weekend);
   /* Rozliczenie listy osób z wpisów miesiąca. Zwraca wiersze + sumy grup. */
   G.rozlicz = function (prac, wpisy, zaliczki, ust) {
     const mapa = {};
@@ -110,8 +138,7 @@
       r.podst = r2(r.podst); r.rob = r2(r.rob); r.week = r2(r.week); r.zal = r2(r.zal);
       r.razem = r2(r.podst + r.rob + r.week);
       if (r.p.stawka != null && r.p.stawka !== '') {
-        const s = +r.p.stawka;
-        r.wyn = r2(r.podst * s + r.rob * s * ust.mnoznik_nadg + r.week * s * ust.mnoznik_weekend);
+        r.wyn = G.wynagr(r.podst, r.rob, r.week, +r.p.stawka, ust);
         r.doWyp = r2(r.wyn - r.zal);
       }
     });
@@ -122,6 +149,38 @@
     wiersze.forEach(r => { s.podst += r.podst; s.nadg_rob += r.rob; s.nadg_week += r.week; s.wynagrodzenie += r.wyn || 0; s.zaliczki += r.zal; });
     Object.keys(s).forEach(k => { s[k] = r2(s[k]); });
     return s;
+  };
+  /* Prognoza na koniec miesiąca k ('rrrr-mm') — szacunek, liczony lokalnie z wierszy G.rozlicz i wpisów tego miesiąca.
+     Dla osoby: godziny dotychczasowe + (dni robocze od dziś do końca miesiąca, w których nie ma jeszcze wpisu) × jej średnia
+     dzienna z przepracowanych dni roboczych tego miesiąca, osobno godziny podstawowe i nadgodziny robocze. Dzień od dziś
+     z wpisem „praca" bez godzin (zmiana trwa albo sam znacznik P) liczy się jak dzień bez wpisu; urlop, chorobowe itd.
+     wpisane z góry nie są doliczane. Osoba bez przepracowanego dnia roboczego albo nieaktywna: prognoza = stan obecny.
+     Godziny weekendowe zostają bez zmian. Kwota tym samym wzorem co wynagrodzenie (G.wynagr); bez stawki wyn = null.
+     Zwraca { dni, wyn, dod, osoby: { id: { n, dni, srP, srN, podst, rob, week, wyn, dod } } }; dni = dni robocze,
+     które zostały w kalendarzu (dzisiejszy tylko wtedy, gdy komuś aktywnemu brakuje jeszcze dzisiejszych godzin). */
+  G.prognozuj = function (wiersze, wpisy, k, dz, ust) {
+    const rob = G.listaDni(+k.slice(0, 4), +k.slice(5, 7)).filter(G.roboczy), zost = rob.filter(d => d >= dz), wg = {};
+    wpisy.forEach(w => { (wg[w.pracownik_id] = wg[w.pracownik_id] || {})[w.dzien] = w; });
+    const otwarty = w => !w || (w.status === 'praca' && !G.razemH(w));
+    const o = { dni: zost.filter(d => d > dz).length, wyn: 0, dod: 0, osoby: {} };
+    let dzisBrak = false;
+    wiersze.forEach(r => {
+      const m = wg[r.p.id] || {};
+      let n = 0, sp = 0, sn = 0;
+      rob.forEach(d => { const w = m[d]; if (w && w.status === 'praca' && G.razemH(w) > 0) { n++; sp += +w.godz_podst || 0; sn += +w.godz_nadg || 0; } });
+      if (r.p.aktywny && zost[0] === dz && otwarty(m[dz])) dzisBrak = true;
+      const dni = r.p.aktywny && n ? zost.filter(d => otwarty(m[d])).length : 0;
+      const x = { n: n, dni: dni, srP: n ? sp / n : 0, srN: n ? sn / n : 0, podst: r.podst, rob: r.rob, week: r.week, wyn: r.wyn, dod: 0 };
+      if (dni) {
+        x.podst = r2(r.podst + dni * x.srP); x.rob = r2(r.rob + dni * x.srN);
+        if (r.wyn != null) { x.wyn = G.wynagr(x.podst, x.rob, x.week, +r.p.stawka, ust); x.dod = r2(x.wyn - r.wyn); }
+      }
+      o.wyn += x.wyn || 0; o.dod += x.dod;
+      o.osoby[r.p.id] = x;
+    });
+    if (dzisBrak) o.dni++;
+    o.wyn = r2(o.wyn); o.dod = r2(o.dod);
+    return o;
   };
   G.sortPrac = a => a.sort((x, y) => (G.GRUPY.indexOf(x.grupa) - G.GRUPY.indexOf(y.grupa)) || ((x.kolejnosc || 0) - (y.kolejnosc || 0)) || G.nazwa(x).localeCompare(G.nazwa(y), 'pl'));
 })();

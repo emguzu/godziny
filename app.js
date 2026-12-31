@@ -2,19 +2,44 @@
 (function () {
   'use strict';
   const G = window.G, S = G.S, esc = G.esc, $ = id => document.getElementById(id);
-  const mq = window.matchMedia('(min-width:1024px)');
-  G.komp = mq.matches;
+  /* Trzy układy (opis na górze app.css): 'komp' = komputer z myszą od 1024 px, 'sr' = 700 px i więcej bez myszy
+     (iPad pionowo i poziomo, telefon poziomo), 'tel' = telefon pionowo. G.niski = telefon poziomo (mało wysokości).
+     Te same warunki ustawia skrypt w <head> index.html, zanim cokolwiek się narysuje. */
+  const mqN = window.matchMedia('(orientation:landscape) and (max-height:500px)');
+  const mqK = window.matchMedia('(min-width:1024px) and (hover:hover) and (pointer:fine)');
+  const mqS = window.matchMedia('(min-width:700px)');
+  function ustalUklad() {
+    const niski = mqN.matches, komp = mqK.matches && !niski, r = document.documentElement;
+    G.uklad = komp ? 'komp' : mqS.matches ? 'sr' : 'tel';
+    G.niski = niski; G.komp = komp;
+    r.dataset.uklad = G.uklad;
+    if (niski) r.dataset.niski = '1'; else delete r.dataset.niski;
+  }
+  ustalUklad();
+  /* „Więcej" jest tylko tam, gdzie nawigacja ma mało miejsca: telefon pionowo i telefon poziomo. */
+  const maWiecej = () => G.uklad === 'tel' || G.niski;
   const t0 = new Date();
   G.stan = { widok: null, dzien: G.dzis(), rok: t0.getFullYear(), mies: t0.getMonth() + 1, zazn: new Set(), filtr: null, osoba: null, kom: null, kot: null, cofki: [], zwin: new Set(), wykres: 'h', blysk: null };
 
   const NAV = { dzien: 'Dzień', miesiac: 'Miesiąc', rozl: 'Rozliczenie', wiecej: 'Więcej', prac: 'Pracownicy', ust: 'Ustawienia i linki' };
-  const pozycje = () => !G.wlasciciel() ? ['dzien', 'miesiac'] : G.komp ? ['dzien', 'miesiac', 'rozl', 'prac', 'ust'] : ['dzien', 'miesiac', 'rozl', 'wiecej'];
+  const pozycje = () => !G.wlasciciel() ? ['dzien', 'miesiac'] : !maWiecej() ? ['dzien', 'miesiac', 'rozl', 'prac', 'ust'] : ['dzien', 'miesiac', 'rozl', 'wiecej'];
 
+  /* Wysokość lepkiego nagłówka (--nagl-h) mierzy ResizeObserver, więc po obrocie ekranu nagłówki grup
+     i wysokość siatki miesiąca nie liczą się ze starej wartości. */
+  let naglRO = null;
+  function mierzNagl() {
+    const n = document.querySelector('#ekran .nagl');
+    document.documentElement.style.setProperty('--nagl-h', (n ? n.offsetHeight : 0) + 'px');
+  }
   function powloka() {
-    $('app').innerHTML = '<a class="skok" href="#ekran">Przejdź do treści</a><nav class="nav" aria-label="Główna"></nav><div class="tresc"><div id="gora"></div><main id="ekran" tabindex="-1"></main></div><div id="pasek"></div>';
+    $('app').innerHTML = '<a class="skok" href="#ekran">Przejdź do treści</a><nav class="nav" aria-label="Główna"></nav><div class="tresc"><div id="gora"></div><main id="ekran" tabindex="-1"></main></div><div id="pasek"></div>' +
+      '<p class="sr" id="zywy" aria-live="polite"></p><p class="sr" id="zywyPilny" role="alert"></p>';
+    if (naglRO) naglRO.disconnect();
+    naglRO = window.ResizeObserver ? new ResizeObserver(mierzNagl) : null;
+    if (naglRO) naglRO.observe($('ekran'));
   }
   function rysujNav() {
-    const w = G.stan.widok, akt = !G.komp && (w === 'prac' || w === 'ust') ? 'wiecej' : w;
+    const w = G.stan.widok, akt = maWiecej() && (w === 'prac' || w === 'ust') ? 'wiecej' : w;
     document.querySelector('.nav').innerHTML = '<div class="nav-znak">' + G.znak(32) + '<span>Godziny</span></div><ul>' + pozycje().map(p =>
       '<li><button type="button" data-a="nav" data-v="' + p + '"' + (p === akt ? ' aria-current="page"' : '') + '>' + G.ik(p) + '<span>' + NAV[p] + '</span></button></li>').join('') + '</ul>' +
       '<p class="nav-kto">' + esc(S.nazwa) + (G.demo ? ' · demo' : '') + '</p>';
@@ -35,8 +60,9 @@
     pas.innerHTML = w.pasek ? w.pasek() : '';
     document.body.classList.toggle('ma-pasek', !!pas.innerHTML);
     if (w.po) w.po(main);
+    /* Nagłówek jest po każdym rysowaniu nowym elementem: obserwator dostaje go od nowa i mierzy po ułożeniu strony. */
     const n = main.querySelector('.nagl');
-    document.documentElement.style.setProperty('--nagl-h', (n ? n.offsetHeight : 0) + 'px');
+    if (naglRO) { naglRO.disconnect(); naglRO.observe(main); if (n) naglRO.observe(n); } else mierzNagl();
     G.arkusze.slice().forEach(a => a.odswiez());
   };
   G.odswiez = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; G.render(); }); };
@@ -50,6 +76,7 @@
     s.rok = x[0]; s.mies = x[1]; s.kom = null; s.kot = null; s.cofki = [];
     G.render();
   }
+  G.zmienMies = zmienMies;
 
   G.akcje = {
     nav(el) { const s = G.stan; s.osoba = null; if (el.dataset.v === 'dzien' && s.widok === 'dzien' && s.dzien !== G.dzis()) s.dzien = G.dzis(); G.idz(el.dataset.v); },
@@ -107,9 +134,11 @@
     } else if (k === 't' || k === 'T') { if (s.widok === 'dzien') G.widoki.dzien.idz(G.dzis()); else if (s.widok === 'miesiac' || s.widok === 'rozl') zmienMies(null); }
     else if (/^[1-5]$/.test(k)) { const p = pozycje()[+k - 1]; if (p) { s.osoba = null; G.idz(p); } }
   });
-  mq.addEventListener('change', () => { G.komp = mq.matches; const s = G.stan; if (S.rola) { if (G.komp && s.widok === 'wiecej') s.widok = 'prac'; G.render(); } });
-  let rozmZegar = 0;
-  window.addEventListener('resize', () => { clearTimeout(rozmZegar); rozmZegar = setTimeout(() => { if (S.rola && G.stan.widok === 'rozl') G.render(); }, 200); });
+  const poZmianieUkladu = () => { ustalUklad(); const s = G.stan; if (S.rola) { if (!maWiecej() && s.widok === 'wiecej') s.widok = 'prac'; G.render(); } };
+  [mqN, mqK, mqS].forEach(q => q.addEventListener('change', poZmianieUkladu));
+  /* iPad obrócony zostaje w układzie 'sr', ale wykres rozliczenia dobiera proporcje do szerokości — rysujemy go od nowa.
+     Tak samo próg 1600 px, od którego wykres stoi obok tabeli (app.css i wykres() w rozliczenie.js). */
+  [window.matchMedia('(orientation:landscape)'), window.matchMedia('(min-width:1600px)')].forEach(q => q.addEventListener('change', () => { if (S.rola && G.stan.widok === 'rozl') G.odswiez(); }));
   setInterval(() => { if (S.rola && G.stan.widok === 'dzien' && G.stan.zazn.size && !G.arkusze.length) $('pasek').innerHTML = G.widoki.dzien.pasek(); }, 30000);
   /* Aplikacja zostawiona na noc: po powrocie ekran Dzień ma pokazywać dzisiejszą datę, a nie wczorajszą. */
   let ostDzis = G.dzis();

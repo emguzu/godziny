@@ -32,15 +32,25 @@
     const p = G.prac(Array.from(st().zazn)[0]);
     return G.lok.zmiany[p ? p.grupa : 'produkcja'][typ === 'start' ? 0 : 1];
   }
+  /* Domyślna godzina zmiany grupy pierwszej zaznaczonej osoby — szybki wybór „Zmiana 7:00" w arkuszu godziny. */
+  function domyslnaZazn(typ) {
+    const p = G.prac(Array.from(st().zazn)[0]);
+    return G.lok.zmiany[p ? p.grupa : 'produkcja'][typ === 'start' ? 0 : 1];
+  }
   function zmianaOpis() {
     const gr = Array.from(new Set(Array.from(st().zazn).map(id => (G.prac(id) || {}).grupa).filter(Boolean)));
     if (!gr.length || new Set(gr.map(g => G.lok.zmiany[g].join())).size !== 1) return 'dom.';
     const z = G.lok.zmiany[gr[0]]; return kr(z[0]) + '–' + kr(z[1]);
   }
+  /* Błysk zapisu: klasa .blysk uruchamia animację CSS. Render podmienia wiersze, więc każdy nowy wiersz dostaje
+     ujemne opóźnienie (--bd) równe czasowi od początku błysku i animacja nie zaczyna się od nowa. */
   function blysk(ids) {
-    st().blysk = new Set(ids);
-    setTimeout(() => { st().blysk = null; document.querySelectorAll('.blysk').forEach(e => e.classList.remove('blysk')); }, 700);
+    const zb = new Set(ids);
+    zb.od = performance.now(); zb.pasek = false;
+    st().blysk = zb;
+    setTimeout(() => { if (st().blysk === zb) st().blysk = null; document.querySelectorAll('.blysk').forEach(e => e.classList.remove('blysk')); }, 700);
   }
+  const blyskAttr = pid => { const b = st().blysk; return b && b.has(pid) ? ' style="--bd:-' + Math.round(performance.now() - b.od) + 'ms"' : ''; };
 
   function pytajNadpisanie(konf) {
     return new Promise(ok => {
@@ -94,7 +104,7 @@
 
   async function skopiujZWczoraj() {
     const d = st().dzien; let z = G.dodajDni(d, -1);
-    while (G.weekend(z)) z = G.dodajDni(z, -1);
+    while (!G.roboczy(z)) z = G.dodajDni(z, -1); /* poprzedni dzień roboczy: bez weekendów i świąt */
     await G.wczytajMies(G.ym(z));
     const lista = [], pom = {}; let ilePom = 0;
     osoby().forEach(p => {
@@ -111,21 +121,25 @@
     G.toast('Skopiowano ' + cof.length + ' ' + G.odm(cof.length, 'osobę', 'osoby', 'osób') + ' z ' + G.fmtDK(z) + (ilePom ? ' · pominięto ' + ilePom + ' (' + Object.keys(pom).join(', ') + ')' : ''), () => G.cofnij(cof));
   }
 
+  const KROPKA = '<i class="kropka" aria-hidden="true"></i><span class="sr">, czeka na wysłanie</span>';
   function wierszTel(p, w, zam) {
     const s = st(), o = G.opisWpisu(w), k = G.klucz(p.id, s.dzien), zz = s.zazn.has(p.id);
-    return '<li class="w' + (zz ? ' zazn' : '') + (s.blysk && s.blysk.has(p.id) ? ' blysk' : '') + (S.bledy[k] ? ' zle' : '') + '" data-pid="' + p.id + '">' +
+    return '<li class="w' + (zz ? ' zazn' : '') + (s.blysk && s.blysk.has(p.id) ? ' blysk' : '') + (S.bledy[k] ? ' zle' : '') + '"' + blyskAttr(p.id) + ' data-pid="' + p.id + '">' +
       '<label class="w-gl">' + (zam ? '' : '<input type="checkbox" class="pw" data-f="z' + p.id + '"' + (zz ? ' checked' : '') + ' aria-label="' + esc(G.nazwa(p) + ', ' + o.aria) + '">') +
-      '<span class="w-n">' + esc(G.nazwa(p)) + (G.wKolejce(p.id, s.dzien) ? '<i class="kropka" title="Czeka na wysłanie"></i>' : '') + '</span>' +
+      '<span class="w-n">' + esc(G.nazwa(p)) + (G.wKolejce(p.id, s.dzien) ? KROPKA : '') + '</span>' +
       '<span class="w-g"><b>' + o.l1 + '</b><small>' + o.l2 + '</small></span></label>' +
       '<button type="button" class="w-e" data-a="osoba" aria-label="' + (zam ? 'Pokaż' : 'Edytuj') + ' wpis: ' + esc(G.nazwa(p)) + '">' + G.ik('prawo') + '</button>' + G.pasekZmiany(w) + '</li>';
   }
   function wierszKomp(p, w, zam) {
     const s = st(), k = G.klucz(p.id, s.dzien), zz = s.zazn.has(p.id), dis = zam ? ' disabled' : '', praca = !w || w.status === 'praca';
-    const pole = (n, v, et, kl) => '<td><input class="ti ' + (kl || '') + '" data-p="' + n + '" data-f="' + n + p.id + '" value="' + esc(v) + '" aria-label="' + et + ': ' + esc(G.nazwa(p)) + '"' + (n === 'uwagi' ? ' maxlength="120"' : ' inputmode="' + (n === 'podst' || n === 'nadg' ? 'decimal' : 'numeric') + '"') + dis + (praca || n === 'uwagi' ? '' : ' disabled') + '></td>';
+    /* Start i koniec: inputmode="text", bo klawiatura numeryczna iOS nie ma dwukropka (G.parseT przyjmuje też 7, 730, 7.30, 7,30). */
+    const czas = n => n === 'start' || n === 'koniec';
+    const pole = (n, v, et, kl) => '<td' + (n === 'uwagi' ? ' class="t-not"' : '') + '><input class="ti ' + (kl || '') + '" name="' + n + '" data-p="' + n + '" data-f="' + n + p.id + '" value="' + esc(v) + '" aria-label="' + et + ': ' + esc(G.nazwa(p)) + '" autocomplete="off" enterkeyhint="next"' +
+      (n === 'uwagi' ? ' maxlength="120"' : czas(n) ? ' inputmode="text" placeholder="7:00"' : ' inputmode="' + (n === 'podst' || n === 'nadg' ? 'decimal' : 'numeric') + '"') + dis + (praca || n === 'uwagi' ? '' : ' disabled') + '></td>';
     const czasy = !!(w && w.start_t && w.koniec_t);
-    return '<tr class="' + (zz ? 'zazn' : '') + (s.blysk && s.blysk.has(p.id) ? ' blysk' : '') + (S.bledy[k] ? ' zle' : '') + '" data-pid="' + p.id + '">' +
+    return '<tr class="' + (zz ? 'zazn' : '') + (s.blysk && s.blysk.has(p.id) ? ' blysk' : '') + (S.bledy[k] ? ' zle' : '') + '"' + blyskAttr(p.id) + ' data-pid="' + p.id + '">' +
       '<td class="t-c">' + (zam ? '' : '<input type="checkbox" class="pw" data-f="z' + p.id + '"' + (zz ? ' checked' : '') + ' aria-label="Zaznacz: ' + esc(G.nazwa(p)) + '">') + '</td>' +
-      '<th scope="row" class="t-n"><button type="button" class="lnk" data-a="osoba">' + esc(G.nazwa(p)) + '</button>' + (G.wKolejce(p.id, s.dzien) ? '<i class="kropka"></i>' : '') + '</th>' +
+      '<th scope="row" class="t-n"><button type="button" class="lnk" data-a="osoba">' + esc(G.nazwa(p)) + '</button>' + (G.wKolejce(p.id, s.dzien) ? KROPKA : '') + '</th>' +
       pole('start', w && w.start_t ? G.fmtT(w.start_t) : '', 'Start') + pole('koniec', w && w.koniec_t ? G.fmtT(w.koniec_t) + (G.nocna(w) ? ' +1d' : '') : '', 'Koniec') +
       pole('przerwa', w && w.status === 'praca' && (w.start_t || w.koniec_t) ? w.przerwa_min : '', 'Przerwa w minutach') +
       pole('podst', w && w.status === 'praca' && (czasy || G.reczny(w)) ? G.fmtH(w.godz_podst) : '', 'Godziny podstawowe', czasy ? 'wyl' : '') +
@@ -135,55 +149,113 @@
       '<td class="t-pz">' + G.pasekZmiany(w) + '</td>' + pole('uwagi', w ? w.uwagi : '', 'Notatka', 't-uw') + '</tr>';
   }
 
+  let wjazd = 0;
+  const mniejRuchu = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /* Zmiana dnia przesunięciem palca w bok (telefon, iPad). Lista jedzie za palcem; puszczenie dalej niż 64 px
+     albo szybki ruch zmienia dzień. Nie działa myszą, przy otwartym arkuszu ani gdy gest zaczął się na tabeli,
+     segmentach, rzędzie narzędzi lub polu formularza. #ekran żyje dłużej niż jedno rysowanie, więc nasłuch zakładamy raz. */
+  function gest(main) {
+    if (main._gest) return;
+    main._gest = true;
+    let g = null;
+    const pusc = zmien => {
+      const x = g; g = null;
+      if (!x || !x.akt) return;
+      /* Stuknięcie kończące przesunięcie nie może zaznaczyć wiersza pod palcem. */
+      const stop = e => { e.stopPropagation(); e.preventDefault(); };
+      main.addEventListener('click', stop, { capture: true, once: true });
+      setTimeout(() => main.removeEventListener('click', stop, { capture: true }), 350);
+      const el = x.el && document.contains(x.el) ? x.el : null;
+      if (zmien) { D.idz(G.dodajDni(st().dzien, x.dx < 0 ? 1 : -1), x.dx < 0 ? 1 : -1); return; }
+      if (el) { el.style.transition = 'transform 180ms cubic-bezier(.23,1,.32,1)'; el.style.transform = ''; setTimeout(() => { el.style.transition = ''; }, 200); }
+    };
+    main.addEventListener('pointerdown', e => {
+      g = null;
+      if (st().widok !== 'dzien' || G.uklad === 'komp' || G.arkusze.length || e.pointerType === 'mouse' || !e.isPrimary) return;
+      if (e.target.closest('.tab-w,.seg,.narz,input:not(.pw),select,textarea')) return;
+      g = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, dx: 0, akt: false, el: null };
+    });
+    main.addEventListener('pointermove', e => {
+      if (!g || e.pointerId !== g.id) return;
+      const dx = e.clientX - g.x, dy = e.clientY - g.y;
+      if (!g.akt) {
+        if (Math.abs(dx) > 12 && Math.abs(dx) > 1.5 * Math.abs(dy)) {
+          g.akt = true; g.el = main.querySelector('.dz-lista');
+          try { main.setPointerCapture(g.id); } catch (x) { /* nic */ }
+          if (g.el) g.el.style.transition = 'none';
+        } else { if (Math.abs(dy) > 12) g = null; return; }
+      }
+      g.dx = dx;
+      if (g.el) g.el.style.transform = 'translateX(' + Math.round(dx) + 'px)';
+    });
+    main.addEventListener('pointerup', e => {
+      if (!g || e.pointerId !== g.id) return;
+      const dt = Math.max(1, e.timeStamp - g.t), adx = Math.abs(g.dx);
+      pusc(g.akt && (adx > 64 || (adx > 24 && adx / dt > 0.4)));
+    });
+    main.addEventListener('pointercancel', e => { if (g && e.pointerId === g.id) pusc(false); });
+  }
+
   const D = G.widoki.dzien = {
     render() {
-      const s = st(), d = s.dzien, m = G.potrzebny(G.ym(d)), zam = m.zamkniety, dz = G.dzis();
-      const wsz = osoby(), lista = filtruj(wsz);
+      const s = st(), d = s.dzien, m = G.potrzebny(G.ym(d)), zam = m.zamkniety, dz = G.dzis(), sw = G.swieto(d);
+      const wsz = osoby(), wpisani = wsz.filter(p => G.wpis(p.id, d)), sumaH = wsz.reduce((a, p) => a + G.razemH(G.wpis(p.id, d)), 0);
+      const gotowe = !G.laduje(m) && !(m.stan === 'offline' && !m.czas);
+      /* Poranny start jednym stuknięciem: dziś, dzień roboczy (nie weekend i nie święto), miesiąc otwarty i nikt w tej grupie nie ma wpisu —
+         zaznaczamy całą grupę, więc pasek z „START" jest od razu pod kciukiem. Raz na dzień i grupę (flaga w G.stan),
+         żeby odznaczenie nieobecnych nie było nadpisywane przy kolejnym rysowaniu. */
+      if (gotowe && !zam && d === dz && G.roboczy(d) && wsz.length && !wpisani.length && !s.filtr) {
+        const kl = d + '|' + (G.wlasciciel() ? G.lok.grupa : 'produkcja');
+        if (!s.autoZazn) s.autoZazn = new Set();
+        if (!s.autoZazn.has(kl)) { s.autoZazn.add(kl); wsz.forEach(p => s.zazn.add(p.id)); }
+      }
+      const lista = filtruj(wsz);
       Array.from(s.zazn).forEach(id => { if (zam || !lista.some(p => p.id === id)) s.zazn.delete(id); });
-      const wpisani = wsz.filter(p => G.wpis(p.id, d)), sumaH = wsz.reduce((a, p) => a + G.razemH(G.wpis(p.id, d)), 0);
       const ciemny = document.documentElement.dataset.theme === 'dark';
       let h = '<header class="nagl"><div class="nagl-w"><button type="button" class="b b-ik b-56" data-a="dzienPop" aria-label="Poprzedni dzień">' + G.ik('lewo') + '</button>' +
-        '<button type="button" class="nagl-t" data-a="kalendarz" aria-label="Wybierz dzień. Teraz: ' + G.fmtDP(d) + '">' + (zam ? G.ik('klodka') : '') + G.fmtDK(d) + '</button>' +
+        '<h1 class="nagl-h1"><button type="button" class="nagl-t" data-a="kalendarz" aria-label="Wybierz dzień. Teraz: ' + G.fmtDP(d) + (sw ? ' (' + esc(sw) + ')' : '') + '">' + (zam ? G.ik('klodka') : '') + G.fmtDK(d) + '</button></h1>' +
         '<button type="button" class="b b-ik b-56" data-a="dzienNast" aria-label="Następny dzień">' + G.ik('prawo') + '</button>' +
         (d !== dz ? '<button type="button" class="b b-dr" data-a="dzis">Dziś</button>' : '') + '<span class="rozp"></span>' +
-        (G.wlasciciel() ? '' : '<button type="button" class="b b-ik" data-a="motywPrz" aria-label="Przełącz motyw na ' + (ciemny ? 'jasny' : 'ciemny') + '">' + G.ik(ciemny ? 'slonce' : 'ksiezyc') + '</button>') + G.pigulka() + '</div></header>';
+        (G.wlasciciel() ? '' : '<button type="button" class="b b-ik" data-a="motywPrz" aria-label="Przełącz motyw na ' + (ciemny ? 'jasny' : 'ciemny') + '">' + G.ik(ciemny ? 'slonce' : 'ksiezyc') + '</button>') + G.pigulka() + '</div>' +
+        (sw || (gotowe && wsz.length) ? '<p class="nagl-l">' + (sw ? '<b class="nagl-sw">' + esc(sw) + '</b>' + (gotowe && wsz.length ? ' · ' : '') : '') + (gotowe && wsz.length ? wpisani.length + '/' + wsz.length + ' wpisanych · ' + G.fmtHh(sumaH) : '') + '</p>' : '') + '</header>';
       if (d !== dz) h += '<button type="button" class="pas pas-syg pas-b" data-a="dzis">Edytujesz: ' + G.fmtDK(d) + ' · Wróć do dziś</button>';
       h += G.paskiStanu(zam ? G.fmtMies(+d.slice(0, 4), +d.slice(5, 7)) : null, m) + G.segGrup();
       if (G.laduje(m)) return h + G.szkielet(7);
       if (!wsz.length) return h + '<div class="pusto"><p>' + (S.prac.length ? 'Brak osób w tej grupie' : 'Nie ma jeszcze pracowników') + '</p>' + (G.wlasciciel() && !S.prac.length ? '<button type="button" class="b b-64 b-gl" data-a="idz" data-v="prac">Dodaj pierwszą osobę</button>' : '') + '</div>';
       const bezWpisu = wsz.some(p => !G.wpis(p.id, d)), wszZazn = lista.length > 0 && lista.every(p => s.zazn.has(p.id));
       if (!zam) {
-        h += '<div class="narz"><button type="button" class="b b-dr" data-a="wszyscy">' + (wszZazn ? 'Odznacz wszystkich' : 'Zaznacz wszystkich (' + lista.length + ')') + '</button>' +
-          '<button type="button" class="b b-dr b-prz" data-a="filtr" data-v="start" aria-pressed="' + (s.filtr === 'start') + '">Bez startu</button>' +
-          '<button type="button" class="b b-dr b-prz" data-a="filtr" data-v="koniec" aria-pressed="' + (s.filtr === 'koniec') + '">Bez końca</button>' +
-          (bezWpisu && wpisani.length ? '<button type="button" class="b b-dr" data-a="kopiujWczoraj">Skopiuj z wczoraj</button>' : '') + '</div>';
+        const ileS = wsz.filter(p => bezStartu(G.wpis(p.id, d))).length, ileK = wsz.filter(p => { const w = G.wpis(p.id, d); return !!(w && w.status === 'praca' && w.start_t && !w.koniec_t); }).length;
+        h += '<div class="narz"><button type="button" class="b ' + (wszZazn ? 'b-dr' : 'b-gl') + '" data-a="wszyscy">' + (wszZazn ? 'Odznacz wszystkich' : 'Zaznacz wszystkich (' + lista.length + ')') + '</button>' +
+          '<button type="button" class="b b-dr b-prz" data-a="filtr" data-v="start" aria-pressed="' + (s.filtr === 'start') + '">Bez startu <b>' + ileS + '</b></button>' +
+          '<button type="button" class="b b-dr b-prz" data-a="filtr" data-v="koniec" aria-pressed="' + (s.filtr === 'koniec') + '">Bez końca <b>' + ileK + '</b></button>' +
+          (bezWpisu ? '<button type="button" class="b b-dr" data-a="kopiujWczoraj">Skopiuj z wczoraj</button>' : '') + '</div>';
       }
-      h += '<p class="licznik">' + wpisani.length + '/' + wsz.length + ' wpisanych · ' + G.fmtHh(sumaH) + '</p>';
-      if (!wpisani.length && !zam) h += '<div class="karta pusto-d"><p>Brak wpisów na ' + G.fmtDK(d) + '</p><div class="rzad"><button type="button" class="b b-gl" data-a="kopiujWczoraj">Skopiuj z wczoraj</button><button type="button" class="b b-dr" data-a="wszyscy">Zaznacz wszystkich</button></div></div>';
       if (!lista.length) return h + '<div class="pusto"><p>Nikt nie pasuje do filtra</p></div>';
       const grupy = G.GRUPY.filter(g => lista.some(p => p.grupa === g));
       const nagl = g => { const a = wsz.filter(p => p.grupa === g); return G.GRUPA_N[g] + ' · ' + a.filter(p => G.wpis(p.id, d)).length + '/' + a.length; };
       if (G.komp) {
-        h += '<div class="tab-w"><table class="tab tab-dz"><thead><tr><th class="t-c"><span class="sr">Zaznacz</span></th><th>Pracownik</th><th>Start</th><th>Koniec</th><th>Przerwa</th><th>Podst.</th><th>Nadg.</th><th>Status</th><th class="t-pz">Pasek zmiany <small>0–24</small></th><th>Notatka</th></tr></thead>';
+        h += '<div class="tab-w"><table class="tab tab-dz"><thead><tr><th class="t-c"><span class="sr">Zaznacz</span></th><th>Pracownik</th><th>Start</th><th>Koniec</th><th>Przerwa</th><th>Podst.</th><th>Nadg.</th><th>Status</th><th class="t-pz">Pasek zmiany <small>0–24</small></th><th class="t-not">Notatka</th></tr></thead>';
         grupy.forEach(g => { h += '<tbody><tr class="t-gr"><th colspan="10">' + nagl(g) + '</th></tr>' + lista.filter(p => p.grupa === g).map(p => wierszKomp(p, G.wpis(p.id, d), zam)).join('') + '</tbody>'; });
         h += '</table></div>';
       } else {
+        h += '<div class="dz-lista">';
         grupy.forEach(g => { h += '<section class="gr"><h2 class="gr-n">' + nagl(g) + '</h2><ul class="wiersze">' + lista.filter(p => p.grupa === g).map(p => wierszTel(p, G.wpis(p.id, d), zam)).join('') + '</ul></section>'; });
+        h += '</div>';
       }
       return h;
     },
     pasek() {
       const s = st(), n = s.zazn.size;
       if (!n || G.zamkniety(s.dzien)) return '';
-      const ps = podpowiedz('start'), pk = podpowiedz('koniec');
+      const ps = podpowiedz('start'), pk = podpowiedz('koniec'), dla = ' dla ' + n + ' ' + G.odm(n, 'osoby', 'osób', 'osób');
       return '<div class="pa" role="toolbar" aria-label="Akcje dla zaznaczonych"><p>Zaznaczono ' + n + '</p><div class="pa-p">' +
-        '<button type="button" class="b b-gl pa-b" data-a="zbStart" data-v="' + ps + '"><small>Start</small><b>' + G.fmtT(ps) + '</b></button>' +
-        '<button type="button" class="b b-gl pa-b" data-a="zbKoniec" data-v="' + pk + '"><small>Koniec</small><b>' + G.fmtT(pk) + '</b></button>' +
+        '<button type="button" class="b b-gl pa-b" data-a="zbStart" data-v="' + ps + '" aria-label="Ustaw start ' + G.fmtT(ps) + dla + '"><small>Start</small><b>' + G.fmtT(ps) + '</b></button>' +
+        '<button type="button" class="b b-gl pa-b" data-a="zbKoniec" data-v="' + pk + '" aria-label="Ustaw koniec ' + G.fmtT(pk) + dla + '"><small>Koniec</small><b>' + G.fmtT(pk) + '</b></button>' +
         '<button type="button" class="b b-dr pa-b" data-a="zbZmiana"><small>Zmiana</small><b>' + zmianaOpis() + '</b></button>' +
-        '<button type="button" class="b b-dr pa-b" data-a="zbInne"><small>Inne</small><b>···</b></button></div></div>';
+        '<button type="button" class="b b-dr pa-b" data-a="zbInne" aria-label="Inne: status, inna godzina, wyczyść"><small>Inne</small><b aria-hidden="true">···</b></button></div></div>';
     },
     akcje: {
-      dzienPop() { D.idz(G.dodajDni(st().dzien, -1)); }, dzienNast() { D.idz(G.dodajDni(st().dzien, 1)); }, dzis() { D.idz(G.dzis()); },
+      dzienPop() { D.idz(G.dodajDni(st().dzien, -1), -1); }, dzienNast() { D.idz(G.dodajDni(st().dzien, 1), 1); }, dzis() { const dz = G.dzis(), d = st().dzien; D.idz(dz, dz > d ? 1 : dz < d ? -1 : 0); },
       grupa(el) { G.lok.grupa = el.dataset.v; G.zapiszLok(); st().zazn.clear(); G.render(); },
       wszyscy() { const s = st(), l = filtruj(osoby()); if (l.length && l.every(p => s.zazn.has(p.id))) s.zazn.clear(); else l.forEach(p => s.zazn.add(p.id)); G.render(); },
       filtr(el) { const s = st(); s.filtr = s.filtr === el.dataset.v ? null : el.dataset.v; s.zazn.clear(); if (s.filtr) filtruj(osoby()).forEach(p => s.zazn.add(p.id)); G.render(); },
@@ -194,7 +266,19 @@
       kalendarz() { kalendarz(); },
       motywPrz() { G.motyw(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); G.render(); },
     },
-    idz(d) { const s = st(); s.dzien = d; s.zazn.clear(); s.filtr = null; G.render(); window.scrollTo(0, 0); },
+    /* kier: 1 = dzień później, -1 = wcześniej; podany tylko przy dotyku i przyciskach, więc zmiana z klawiatury nie animuje. */
+    idz(d, kier) { const s = st(); s.dzien = d; s.zazn.clear(); s.filtr = null; wjazd = kier || 0; G.render(); wjazd = 0; window.scrollTo(0, 0); },
+    po(main) {
+      const s = st(), lista = main.querySelector('.dz-lista');
+      /* Pasek zmiany rozciąga się raz po zapisie (render podmienia wiersze, więc przejście CSS by nie zadziałało). */
+      if (s.blysk && !s.blysk.pasek && !mniejRuchu()) {
+        s.blysk.pasek = true;
+        main.querySelectorAll('.blysk .pz i').forEach(i => i.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' }));
+      }
+      if (wjazd && lista && G.uklad !== 'komp' && !mniejRuchu() && lista.animate)
+        lista.animate([{ opacity: 0, transform: 'translateX(' + (wjazd * 24) + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.23,1,.32,1)' });
+      gest(main);
+    },
     zmiana(e) {
       const el = e.target, tr = el.closest('[data-pid]');
       if (!tr) return;
@@ -203,12 +287,12 @@
       const p = el.dataset.p; if (!p) return;
       const w = G.wpis(pid, d), v = el.value.trim();
       const b = w ? Object.assign({}, w) : { pracownik_id: pid, dzien: d, status: 'praca', przerwa_min: G.lok.przerwa, uwagi: '' };
-      el.classList.remove('zle');
+      el.classList.remove('zle'); el.removeAttribute('aria-invalid');
       if (p === 'status') { if (!v) { if (w) { const c = G.zmien([{ pracownik_id: pid, dzien: d, usun: true }]); G.toast('Wyczyszczono wpis', () => G.cofnij(c)); } return; } b.status = v; }
       else if (p === 'uwagi') { if (!w && !v) return; b.uwagi = v; }
       else if (p === 'start' || p === 'koniec') {
         const t = v ? G.parseT(v.replace(/\s*\+1d$/, '')) : null;
-        if (v && !t) { el.classList.add('zle'); return; }
+        if (v && !t) { el.classList.add('zle'); el.setAttribute('aria-invalid', 'true'); G.toast('Godzina w formacie 7:00 lub 730'); return; }
         b.status = 'praca'; b[p + '_t'] = t; b.godz_podst = 0; b.godz_nadg = 0;
         if (!w && !t) return;
       } else if (p === 'przerwa') {
@@ -264,7 +348,7 @@
         wyczysc(el, e, a) { a.zamknij(); G.zbiorczo('wyczysc'); },
         async godz(el, e, a) {
           const typ = el.dataset.v; a.zamknij();
-          const t = await G.wybierzGodzine({ tytul: typ === 'start' ? 'Godzina startu' : 'Godzina końca', wartosc: podpowiedz(typ), etykieta: x => 'Ustaw ' + (typ === 'start' ? 'start ' : 'koniec ') + G.fmtT(x) + ' — ' + n + ' ' + G.odm(n, 'osoba', 'osoby', 'osób') });
+          const t = await G.wybierzGodzine({ tytul: typ === 'start' ? 'Godzina startu' : 'Godzina końca', wartosc: podpowiedz(typ), domyslna: domyslnaZazn(typ), etykieta: x => 'Ustaw ' + (typ === 'start' ? 'start ' : 'koniec ') + G.fmtT(x) + ' — ' + n + ' ' + G.odm(n, 'osoba', 'osoby', 'osób') });
           if (t) G.zbiorczo(typ, t);
         },
       },
@@ -279,7 +363,7 @@
         const dni = G.listaDni(r, m), dz = G.dzis(), odst = (G.data(dni[0]).getDay() + 6) % 7;
         return '<div class="rzad rzad-r"><button type="button" class="b b-dr" data-a="mm" data-v="-1">' + G.ik('lewo') + ' Poprzedni</button><button type="button" class="b b-dr" data-a="mm" data-v="1">Następny ' + G.ik('prawo') + '</button></div>' +
           '<div class="kal">' + ['pn', 'wt', 'śr', 'cz', 'pt', 'so', 'nd'].map(x => '<span>' + x + '</span>').join('') + Array(odst).fill('<i></i>').join('') +
-          dni.map(d => '<button type="button" class="kaf' + (G.weekend(d) ? ' wk' : '') + (d === dz ? ' dzis' : '') + '" data-a="dz" data-v="' + d + '" aria-label="' + G.fmtDP(d) + '" aria-pressed="' + (d === st().dzien) + '">' + (+d.slice(8)) + '</button>').join('') + '</div>';
+          dni.map(d => { const sw = G.swieto(d); return '<button type="button" class="kaf' + (G.roboczy(d) ? '' : ' wk') + (d === dz ? ' dzis' : '') + '" data-a="dz" data-v="' + d + '"' + (sw ? ' title="' + esc(sw) + '"' : '') + ' aria-label="' + G.fmtDP(d) + (sw ? ' (' + esc(sw) + ')' : '') + '" aria-pressed="' + (d === st().dzien) + '">' + (+d.slice(8)) + '</button>'; }).join('') + '</div>';
       },
       akcje: { mm(el, e, a) { const x = G.przesunMies(r, m, +el.dataset.v); r = x[0]; m = x[1]; a.odswiez(); }, dz(el, e, a) { a.zamknij(); D.idz(el.dataset.v); } },
     });
@@ -305,15 +389,15 @@
               '<button type="button" class="pole-b" data-a="czas" data-v="koniec"' + dis + '><small>Koniec</small><b>' + (w && w.koniec_t ? G.fmtT(w.koniec_t) : '—') + '</b></button>' +
               '<div class="pole-b pole-prz"><button type="button" class="b b-dr" data-a="prz" data-v="-15" aria-label="Przerwa minus 15 minut"' + disP + '>−15</button><span><small>Przerwa</small><b>' + prz + ' min</b></span><button type="button" class="b b-dr" data-a="prz" data-v="15" aria-label="Przerwa plus 15 minut"' + disP + '>+15</button></div></div>';
           } else {
-            const pole = (n, et, v) => '<label class="pole"><span>' + et + '</span><input data-p="' + n + '" data-f="' + n + '" inputmode="decimal" value="' + (v ? G.fmtH(v) : '') + '" placeholder="0"' + dis + '></label>';
+            const pole = (n, et, v) => '<label class="pole"><span>' + et + '</span><input name="' + n + '" data-p="' + n + '" data-f="' + n + '" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="' + (v ? G.fmtH(v) : '') + '" placeholder="0"' + dis + '></label>';
             h += '<div class="pola2">' + (wk ? pole('rn', 'Nadgodziny weekendowe', w && w.godz_nadg) : pole('rp', 'Godziny podstawowe', w && w.godz_podst) + pole('rn', 'Nadgodziny', w && w.godz_nadg)) + '</div>';
           }
           if (w && (w.godz_podst || w.godz_nadg || (w.start_t && w.koniec_t)))
             h += '<output class="wylicz">' + (wk ? G.fmtHh(w.godz_nadg) + ' nadg. weekendowych' : G.fmtHh(w.godz_podst) + ' podst. + <em>' + G.fmtHh(w.godz_nadg) + ' nadg.</em>') + (G.nocna(w) ? ' <span class="pl-d">+1 d</span> (zmiana nocna)' : '') + '</output>' + G.pasekZmiany(w);
           else if (w && (w.start_t || w.koniec_t)) h += '<output class="wylicz">' + (w.start_t ? 'Zmiana trwa — brak godziny końca' : 'Brak godziny startu') + '</output>';
         }
-        h += '<label class="pole"><span>Notatka</span><input data-p="uw" data-f="uw" maxlength="120" value="' + esc(w ? w.uwagi : '') + '"' + dis + '></label>';
-        if (w && !zam) h += '<button type="button" class="b b-zle" data-a="wyczysc">Wyczyść wpis</button>';
+        h += '<label class="pole"><span>Notatka</span><input name="uw" data-p="uw" data-f="uw" maxlength="120" autocomplete="off" enterkeyhint="done" value="' + esc(w ? w.uwagi : '') + '"' + dis + '></label>';
+        if (w && !zam) h += '<button type="button" class="b b-zle b-wycz" data-a="wyczysc">Wyczyść wpis</button>';
         if (w && w.zmienil && w.zmienil !== S.nazwa) h += '<p class="notka">Zmienione przez: ' + esc(w.zmienil) + (w.updated_at ? ' ' + G.fmtKiedy(w.updated_at) : '') + '</p>';
         if (S.bledy[G.klucz(pid, d)]) h += '<p class="blad" role="alert">Ten wpis nie został zapisany (' + esc(G.KODY[S.bledy[G.klucz(pid, d)]] || S.bledy[G.klucz(pid, d)]) + ').</p>';
         return h;
@@ -328,7 +412,7 @@
         tryb(el, e, a) { reczny = el.dataset.v === 'recznie'; a.odswiez(); },
         async czas(el) {
           const typ = el.dataset.v, w = G.wpis(pid, d), z = G.lok.zmiany[p.grupa];
-          const t = await G.wybierzGodzine({ tytul: (typ === 'start' ? 'Start · ' : 'Koniec · ') + G.nazwa(p), wartosc: (w && w[typ + '_t']) || (d === G.dzis() ? G.teraz(G.lok.krok) : z[typ === 'start' ? 0 : 1]) });
+          const t = await G.wybierzGodzine({ tytul: (typ === 'start' ? 'Start · ' : 'Koniec · ') + G.nazwa(p), wartosc: (w && w[typ + '_t']) || (d === G.dzis() ? G.teraz(G.lok.krok) : z[typ === 'start' ? 0 : 1]), domyslna: z[typ === 'start' ? 0 : 1] });
           if (t) { const zm = { status: 'praca', godz_podst: 0, godz_nadg: 0 }; zm[typ + '_t'] = t; ustaw(zm); }
         },
         prz(el) { const w = G.wpis(pid, d); if (!w || !(w.start_t || w.koniec_t)) return; ustaw({ przerwa_min: Math.max(0, Math.min(120, (w.przerwa_min || 0) + +el.dataset.v)) }); },

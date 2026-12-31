@@ -23,8 +23,11 @@
     kolejka: G.demo ? [] : LS.get('kolejka', []),
     zapis: { stan: 'ok', czas: null }, bledy: {},
   };
-  const tel = !window.matchMedia('(min-width:1024px)').matches;
-  G.lok = Object.assign({ przerwa: 0, krok: 15, grupa: tel ? 'teren' : 'wszyscy', oko: !tel, motyw: 'light', baner: false,
+  /* Domyślna grupa i „oko" przy pierwszym uruchomieniu zależą od układu: tylko 'komp' (komputer z myszą) startuje
+     z wszystkimi i widocznymi kwotami. G.uklad ustawia dopiero app.js, a ten plik wczytuje się wcześniej, więc bierzemy
+     tę samą wartość z <html data-uklad>, zapisaną przez skrypt w <head> index.html (te same warunki co ustalUklad()). */
+  const komp = (G.uklad || document.documentElement.dataset.uklad) === 'komp';
+  G.lok = Object.assign({ przerwa: 0, krok: 15, grupa: komp ? 'wszyscy' : 'teren', oko: komp, motyw: 'light', baner: false,
     zmiany: { montaz: ['07:00', '15:00'], malarz: ['07:00', '15:00'], produkcja: ['06:00', '14:00'] } }, LS.get('lok', {}));
   G.zapiszLok = () => LS.set('lok', G.lok);
   /* Kopie danych pobranych z bazy (miesiące, podsumowanie, start). Kolejka niewysłanych zmian zostaje. */
@@ -250,10 +253,10 @@
     return S.prac.filter(p => (p.aktywny || (ma && ma(p))) && (gr === 'wszyscy' || (gr === 'teren' ? p.grupa !== 'produkcja' : p.grupa === 'produkcja')));
   };
   G.wpisyMies = k => Object.values(mies(k).wpisy);
-  /* Dni robocze (pn–pt) przed dzisiejszym bez wpisu, u aktywnych osób. */
+  /* Dni robocze (pn–pt bez świąt) przed dzisiejszym bez wpisu, u aktywnych osób. */
   G.braki = function (k, osoby) {
     const m = mies(k), dz = G.dzis(), o = [];
-    G.listaDni(+k.slice(0, 4), +k.slice(5, 7)).forEach(d => { if (d >= dz || G.weekend(d)) return; osoby.forEach(p => { if (p.aktywny && !m.wpisy[G.klucz(p.id, d)]) o.push({ p: p, d: d }); }); });
+    G.listaDni(+k.slice(0, 4), +k.slice(5, 7)).forEach(d => { if (d >= dz || !G.roboczy(d)) return; osoby.forEach(p => { if (p.aktywny && !m.wpisy[G.klucz(p.id, d)]) o.push({ p: p, d: d }); }); });
     return o;
   };
 })();
