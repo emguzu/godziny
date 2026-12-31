@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#F3F1EC">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wpis godzin">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="icon" href="../icon.svg">
+<title>Wpis godzin</title>
+<style>
+:root{--bg:#F3F1EC;--sur:#fff;--line:#BFB9AD;--soft:#DAD7CF;--fg:#111418;--fg2:#454C53;--acc:#12355B;--sig:#A54C08;--ok:#197636;--okbg:#DDF3E4;--bad:#B42318;--badbg:#FDE7E4;--sel:#FFE8B3}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.3 -apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;border-bottom:1px solid var(--soft)}
+.data{display:flex;align-items:center;gap:8px}
+.data b{flex:1;text-align:center;font-size:24px;font-weight:700}
+.data small{display:block;font-size:13px;font-weight:500;color:var(--fg2)}
+.ik{width:56px;height:56px;border-radius:14px;background:var(--sur);border:1px solid var(--line);font-size:26px}
+.stan{text-align:center;font-size:13px;color:var(--fg2);min-height:18px;margin-top:4px}
+.stan.zle{color:var(--bad);font-weight:600}
+.wsz{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.wsz button{height:52px;border-radius:14px;background:var(--acc);color:#fff;font-weight:600;font-size:16px}
+main{padding:8px 12px calc(env(safe-area-inset-bottom) + 24px)}
+.os{background:var(--sur);border:1px solid var(--soft);border-radius:16px;padding:10px 10px 10px 12px;margin-bottom:8px}
+.gora{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.gora .n{flex:1;font-weight:600;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gora .h{font-weight:700;color:var(--ok);white-space:nowrap}
+.gora .h i{font-style:normal;color:var(--sig)}
+.wiecej{width:48px;height:44px;border-radius:12px;border:1px solid var(--line);font-size:22px;line-height:1}
+.rz{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.t{height:60px;border-radius:14px;border:2px solid var(--line);background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.t small{font-size:12px;color:var(--fg2);text-transform:uppercase;letter-spacing:.04em}
+.t b{font-size:24px;font-weight:700;line-height:1.1}
+.t.jest{background:var(--okbg);border-color:var(--ok)}
+.t.pusty b{color:var(--line)}
+.st{height:60px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;background:var(--badbg);color:var(--bad);grid-column:1/3}
+.st.u{background:#E2ECFB;color:#1D5FBF}.st.c{background:#EFE4F8;color:#7A3EB1}.st.w,.st.o{background:var(--soft);color:var(--fg2)}
+.tlo{position:fixed;inset:0;background:rgba(17,20,24,.45);z-index:10;display:none;align-items:flex-end}
+.tlo.on{display:flex}
+.ark{background:var(--sur);width:100%;border-radius:20px 20px 0 0;padding:14px 12px calc(env(safe-area-inset-bottom) + 14px);max-height:88vh;overflow:auto}
+.ark h2{margin:0 4px 10px;font-size:18px}
+.siatka{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.siatka button{height:54px;border-radius:12px;border:1px solid var(--line);font-size:19px;font-weight:600;background:var(--bg)}
+.siatka button.pol{font-weight:400;color:var(--fg2)}
+.siatka button.wyb{background:var(--sel);border-color:var(--sig);border-width:2px}
+.lista button{display:block;width:100%;height:58px;border-radius:14px;border:1px solid var(--line);margin-bottom:8px;font-size:18px;font-weight:600;background:var(--bg)}
+.lista button.cz{color:var(--bad)}
+.anuluj{display:block;width:100%;height:54px;margin-top:10px;border-radius:14px;background:var(--soft);font-weight:600}
+.brama{padding:40px 20px;text-align:center}
+.brama input{width:100%;height:54px;border-radius:14px;border:1px solid var(--line);padding:0 14px;font:inherit;margin:14px 0}
+.brama button{width:100%;height:54px;border-radius:14px;background:var(--acc);color:#fff;font-weight:600}
+.pusto{text-align:center;color:var(--fg2);padding:30px 0}
+</style>
+</head>
+<body>
+<header id="hd" hidden>
+  <div class="data">
+    <button class="ik" id="pop" aria-label="Poprzedni dzień">‹</button>
+    <b id="dz"></b>
+    <button class="ik" id="nast" aria-label="Następny dzień">›</button>
+  </div>
+  <div class="wsz">
+    <button id="wszS">Wszyscy: start</button>
+    <button id="wszK">Wszyscy: koniec</button>
+  </div>
+  <div class="stan" id="stan" role="status"></div>
+</header>
+<main id="m"></main>
+<div class="tlo" id="tlo"><div class="ark" id="ark"></div></div>
+<script src="../config.js"></script>
+<script>
+(function(){
+'use strict';
+const C = window.GODZINY_CONFIG || {}, $ = id => document.getElementById(id);
+const LS = { get(k,d){ try{ const v = localStorage.getItem('godziny.wpis.'+k); return v==null?d:JSON.parse(v); }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem('godziny.wpis.'+k, JSON.stringify(v)); }catch(e){} } };
+const esc = s => String(s==null?'':s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const iso = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const DNI = ['niedziela','poniedziałek','wtorek','środa','czwartek','piątek','sobota'];
+const ST = { urlop:['Urlop','u'], chorobowe:['Chorobowe','c'], nieobecny:['Nieobecny',''], opieka:['Opieka','o'], wolne:['Wolne','w'] };
+let token = null, rola = null, osoby = [], dzien = iso(new Date()), wpisy = {}, mies = {}, zamk = false;
+let kolejka = LS.get('kolejka', []), wysylam = false;
+
+async function rpc(nazwa, args){
+  let r;
+  try { r = await fetch(C.url+'/rest/v1/rpc/'+nazwa, { method:'POST', cache:'no-store', headers:{ apikey:C.key, Authorization:'Bearer '+C.key, 'Content-Type':'application/json' }, body: JSON.stringify(Object.assign({ p_token: token }, args||{})) }); }
+  catch(e){ const x = new Error('SIEC'); x.siec = true; throw x; }
+  let j = null; try { j = await r.json(); } catch(e){}
+  if (!r.ok){ const m = String((j && j.message) || r.status); const x = new Error((/(BRAK_DOSTEPU|BRAK_UPRAWNIEN|MIESIAC_ZAMKNIETY|BLEDNE_DANE)/.exec(m)||[m])[0]); x.siec = r.status>=500; throw x; }
+  return j;
+}
+function stan(t, zle){ const s = $('stan'); s.textContent = t; s.className = 'stan'+(zle?' zle':''); }
+function kl(pid, d){ return pid+'|'+d; }
+
+function brama(kom){
+  $('hd').hidden = true;
+  $('m').innerHTML = '<div class="brama"><h1>Wpis godzin</h1><p>'+esc(kom||'Otwórz link, który dostałeś, albo wklej go tutaj.')+'</p><input id="lk" placeholder="Link lub klucz" autocomplete="off"><button id="we">Wejdź</button></div>';
+  $('we').onclick = () => { const v = $('lk').value.trim(), m = /[#?&]k=([^&#\s]+)/.exec(v); token = m ? decodeURIComponent(m[1]) : v; if (token) start(); };
+}
+async function start(){
+  stan('Łączę…');
+  try {
+    const j = await rpc('godz_start');
+    rola = j.rola; LS.set('token', token);
+    osoby = (j.pracownicy||[]).filter(p => p.aktywny !== false && (rola === 'kierownik' || p.grupa !== 'produkcja'))
+      .sort((a,b) => (a.grupa===b.grupa?0:a.grupa==='montaz'?-1:1) || (a.kolejnosc-b.kolejnosc) || a.nazwisko.localeCompare(b.nazwisko,'pl'));
+    LS.set('osoby', { t: token, o: osoby, r: rola });
+  } catch(e){
+    const c = LS.get('osoby', null);
+    if (e.siec && c && c.t === token){ osoby = c.o; rola = c.r; }
+    else return brama(e.siec ? 'Brak połączenia. Spróbuj ponownie.' : 'Ten link nie działa. Poproś o nowy.');
+  }
+  $('hd').hidden = false;
+  await wczytaj(); wyslij();
+}
+async function wczytaj(){
+  const [r, m] = dzien.split('-').map(Number), km = r+'-'+m;
+  rysuj();
+  try {
+    const j = await rpc('godz_miesiac', { p_rok:r, p_miesiac:m });
+    mies[km] = true; zamk = !!j.zamkniety;
+    Object.keys(wpisy).forEach(k => { if (k.split('|')[1].slice(0,7) === dzien.slice(0,7)) delete wpisy[k]; });
+    (j.wpisy||[]).forEach(w => wpisy[kl(w.pracownik_id, w.dzien)] = w);
+    kolejka.forEach(q => { if (q.usun) delete wpisy[kl(q.pracownik_id, q.dzien)]; else wpisy[kl(q.pracownik_id, q.dzien)] = Object.assign({}, wpisy[kl(q.pracownik_id, q.dzien)], q); });
+    stan(zamk ? 'Miesiąc zamknięty – tylko podgląd' : kolejka.length ? 'Czeka na wysłanie: '+kolejka.length : 'Zapisano');
+  } catch(e){ stan(e.siec ? 'Brak połączenia – wpisy wyślę, gdy wróci sieć' : 'Błąd: '+e.message, true); }
+  rysuj();
+}
+function hh(x){ x = +x||0; return String(Math.round(x*100)/100).replace('.', ','); }
+function rysuj(){
+  const d = new Date(dzien+'T12:00:00'), dzis = iso(new Date());
+  $('dz').innerHTML = (dzien===dzis ? 'Dziś' : DNI[d.getDay()])+'<small>'+d.getDate()+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+d.getFullYear()+(dzien===dzis?' · '+DNI[d.getDay()]:'')+'</small>';
+  if (!osoby.length){ $('m').innerHTML = '<p class="pusto">Brak pracowników na liście.</p>'; return; }
+  $('m').innerHTML = osoby.map(p => {
+    const w = wpisy[kl(p.id, dzien)], s = w && w.status !== 'praca' ? ST[w.status] : null;
+    const razem = w && w.status==='praca' ? (+w.godz_podst||0) : 0, nad = w && w.status==='praca' ? (+w.godz_nadg||0) : 0;
+    const g = w && w.status==='praca' && (razem||nad) ? hh(razem)+' h'+(nad?' <i>+'+hh(nad)+'</i>':'') : '';
+    return '<section class="os" data-p="'+p.id+'"><div class="gora"><span class="n">'+esc(p.nazwisko+' '+(p.imie||''))+'</span><span class="h">'+g+'</span><button class="wiecej" data-a="wiecej" aria-label="Inne: urlop, chorobowe, wyczyść">⋯</button></div><div class="rz">'+
+      (s ? '<button class="st '+s[1]+'" data-a="wiecej">'+s[0]+'</button>'
+         : czas('start', 'Start', w && w.start_t) + czas('koniec', 'Koniec', w && w.koniec_t))+'</div></section>';
+  }).join('');
+}
+function czas(a, et, v){ return '<button class="t '+(v?'jest':'pusty')+'" data-a="'+a+'"><small>'+et+'</small><b>'+(v||'– : –')+'</b></button>'; }
+
+/* ---- zapis z kolejką (działa też bez zasięgu) ---- */
+function zmien(pid, zm){
+  if (zamk){ stan('Miesiąc zamknięty – nie można zmieniać', true); return; }
+  const k = kl(pid, dzien), stary = wpisy[k] || {};
+  let q;
+  if (zm.usun){ delete wpisy[k]; q = { pracownik_id:pid, dzien, usun:true }; }
+  else {
+    const n = Object.assign({ pracownik_id:pid, dzien, status:'praca', start_t:null, koniec_t:null, przerwa_min:0, uwagi:'' }, stary, zm);
+    if (n.status !== 'praca'){ n.start_t = null; n.koniec_t = null; }
+    delete n.godz_podst; delete n.godz_nadg;
+    if (n.status==='praca' && !(n.start_t && n.koniec_t) && stary.status==='praca' && !stary.start_t && !stary.koniec_t){ n.godz_podst = stary.godz_podst; n.godz_nadg = stary.godz_nadg; }
+    wpisy[k] = n; q = n;
+  }
+  kolejka = kolejka.filter(x => !(x.pracownik_id===pid && x.dzien===dzien)); kolejka.push(q); LS.set('kolejka', kolejka);
+  rysuj(); wyslij();
+}
+async function wyslij(){
+  if (wysylam || !kolejka.length) return;
+  wysylam = true; stan('Zapisuję…');
+  try {
+    while (kolejka.length){
+      const q = kolejka[0];
+      try {
+        if (q.usun) await rpc('godz_usun_wpis', { p_pracownik:q.pracownik_id, p_dzien:q.dzien });
+        else { const j = await rpc('godz_zapisz_wpisy', { p_wpisy:[q] }); (j.wpisy||[]).forEach(w => { if (!kolejka.slice(1).some(x => x.pracownik_id===w.pracownik_id && x.dzien===w.dzien)) wpisy[kl(w.pracownik_id, w.dzien)] = w; }); }
+      } catch(e){ if (e.siec) throw e; stan('Nie zapisano ('+e.message+')', true); }
+      kolejka.shift(); LS.set('kolejka', kolejka);
+    }
+    if (!$('stan').classList.contains('zle')) stan('Zapisano');
+    rysuj();
+  } catch(e){ stan('Brak połączenia – czeka: '+kolejka.length, true); setTimeout(wyslij, 8000); }
+  wysylam = false;
+}
+window.addEventListener('online', wyslij);
+
+/* ---- arkusze wyboru ---- */
+function arkusz(h){ $('ark').innerHTML = h+'<button class="anuluj" data-x="1">Anuluj</button>'; $('tlo').classList.add('on'); }
+function zamknij(){ $('tlo').classList.remove('on'); }
+let poWyborze = null;
+function wybierzCzas(tytul, teraz, domyslny, fn){
+  let h = '<h2>'+esc(tytul)+'</h2><div class="siatka">';
+  for (let m = 5*60; m <= 21*60; m += 30){ const t = String(Math.floor(m/60)).padStart(2,'0')+':'+(m%60?'30':'00'); h += '<button data-t="'+t+'" class="'+(m%60?'pol ':'')+(t===(teraz||domyslny)?'wyb':'')+'">'+t.replace(/^0/,'')+'</button>'; }
+  poWyborze = fn; arkusz(h+'</div>');
+  const w = $('ark').querySelector('.wyb'); if (w) w.scrollIntoView({ block:'center' });
+}
+$('tlo').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (e.target === $('tlo') || (b && b.dataset.x)) return zamknij();
+  if (!b) return;
+  if (b.dataset.t){ const f = poWyborze; zamknij(); f(b.dataset.t); }
+  else if (b.dataset.s){ const f = poWyborze; zamknij(); f(b.dataset.s); }
+});
+$('m').addEventListener('click', e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  const pid = b.closest('.os').dataset.p, p = osoby.find(x => x.id===pid), w = wpisy[kl(pid, dzien)] || {}, a = b.dataset.a;
+  if (a === 'start') wybierzCzas(p.nazwisko+' – start', w.start_t, LS.get('dS','07:00'), t => { LS.set('dS', t); zmien(pid, { status:'praca', start_t:t }); });
+  else if (a === 'koniec') wybierzCzas(p.nazwisko+' – koniec', w.koniec_t, LS.get('dK','15:00'), t => { LS.set('dK', t); zmien(pid, { status:'praca', koniec_t:t }); });
+  else {
+    poWyborze = s => s === 'usun' ? zmien(pid, { usun:true }) : s === 'praca' ? zmien(pid, { status:'praca' }) : zmien(pid, { status:s });
+    arkusz('<h2>'+esc(p.nazwisko+' '+(p.imie||''))+'</h2><div class="lista">'+(w.status && w.status!=='praca' ? '<button data-s="praca">Jednak pracuje</button>' : '')+
+      '<button data-s="urlop">Urlop</button><button data-s="chorobowe">Chorobowe</button><button data-s="nieobecny">Nieobecny</button><button data-s="opieka">Opieka</button><button data-s="wolne">Wolne</button><button data-s="usun" class="cz">Wyczyść wpis</button></div>');
+  }
+});
+function wszyscy(pole, et, klucz, dom){
+  wybierzCzas('Wszyscy bez wpisu – '+et, null, LS.get(klucz, dom), t => {
+    LS.set(klucz, t);
+    osoby.forEach(p => { const w = wpisy[kl(p.id, dzien)]; if (w && w.status !== 'praca') return; if (w && w[pole]) return; if (pole==='koniec_t' && !(w && w.start_t)) return; zmien(p.id, { status:'praca', [pole]:t }); });
+  });
+}
+$('wszS').onclick = () => wszyscy('start_t', 'start', 'dS', '07:00');
+$('wszK').onclick = () => wszyscy('koniec_t', 'koniec', 'dK', '15:00');
+function przesun(n){ const d = new Date(dzien+'T12:00:00'); d.setDate(d.getDate()+n); const nowy = iso(d), zm = nowy.slice(0,7) !== dzien.slice(0,7); dzien = nowy; if (zm || !mies[d.getFullYear()+'-'+(d.getMonth()+1)]) wczytaj(); else rysuj(); }
+$('pop').onclick = () => przesun(-1); $('nast').onclick = () => przesun(1);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token && rola){ wyslij(); wczytaj(); } });
+
+const m = /[#&]k=([^&]+)/.exec(location.hash);
+if (m){ token = decodeURIComponent(m[1]); LS.set('token', token); history.replaceState(null, '', location.pathname); }
+else token = LS.get('token', null);
+if (token) start(); else brama();
+})();
+</script>
+</body>
+</html>
