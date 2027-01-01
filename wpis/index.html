@@ -33,12 +33,12 @@
 :root{--bg:#F3F1EC;--sur:#fff;--line:#BFB9AD;--soft:#DAD7CF;--fg:#111418;--fg2:#454C53;--acc:#12355B;--acc-ink:#fff;--accd:#0D2947;--sig:#A54C08;--sigbg:#FDF0D5;--ok:#197636;--okbg:#DDF3E4;--bad:#B42318;--badbg:#FDE7E4;--sel:#FFE8B3;--czek:#B45309;
   --st-urlop:#1D5FBF;--st-chorobowe:#7A3EB1;--st-opieka:#0F766E;--st-nieobecny:#B42318;--st-wolne:#5B6470;
   --st-urlop-bg:#E2ECFB;--st-chorobowe-bg:#EFE4F8;--st-opieka-bg:#DDF1EF;--st-nieobecny-bg:#FDE7E4;--st-wolne-bg:#E6E8EA;--pl-ink:#fff;
-  --r-s:8px;--r-m:14px;--r-l:22px;--bw:1.5px;--tlo:rgba(17,20,24,.45);
+  --r-s:8px;--r-m:14px;--r-l:22px;--bw:1.5px;--tlo:rgba(17,20,24,.45);--pas:var(--acc);
   --fn:'Barlow Semi Condensed','Arial Narrow',Arial,sans-serif;--e:cubic-bezier(.23,1,.32,1);color-scheme:light}
 :root[data-theme="dark"]{--bg:#0E1114;--sur:#171C21;--line:#36404A;--soft:#2A323D;--fg:#F2F4F5;--fg2:#A9B2BA;--acc:#F6A723;--acc-ink:#1B1200;--accd:#D98F12;--sig:#F6A723;--sigbg:var(--sel);--ok:#4ADE80;--okbg:#12301E;--bad:#FF7A70;--badbg:#3A1512;--sel:#3A2A08;--czek:#F6A723;
   --st-urlop:#6EA8FF;--st-chorobowe:#C39BFF;--st-opieka:#2DD4BF;--st-nieobecny:#FF7A70;--st-wolne:#9AA4AE;
   --st-urlop-bg:#15263F;--st-chorobowe-bg:#2A1D3D;--st-opieka-bg:#0F2B28;--st-nieobecny-bg:#3A1512;--st-wolne-bg:#222A32;--pl-ink:#111418;
-  --tlo:rgba(0,0,0,.6);color-scheme:dark}
+  --tlo:rgba(0,0,0,.6);--pas:#8794A1;color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.3 'IBM Plex Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%;overscroll-behavior:none}
@@ -66,8 +66,12 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(saf
 .pig.zle{background:var(--badbg);color:var(--bad);font-weight:600}
 .pig.zle i{background:var(--bad)}
 .licz{font-size:13px;color:var(--fg2)}
+/* jednorazowa podpowiedź o przesuwaniu paska (cała linia jest przyciskiem „OK") */
+.podp{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;margin-top:6px;padding:4px 5px 4px 12px;border-radius:var(--r-m);background:var(--sur);border:var(--bw) solid var(--line);text-align:left;font-size:14px;line-height:1.25}
+.podp span{flex:1;min-width:0}
+.podp b{flex:none;display:grid;place-items:center;min-width:44px;height:30px;padding:0 10px;border-radius:9px;background:var(--acc);color:var(--acc-ink);font-weight:600}
 
-/* ---- lista osób: karta 98 px = linia nazwiska 34 + linia godzin i ikon 48 ---- */
+/* ---- lista osób: karta 98 px = linia nazwiska 34 + linia paska godzin (albo przycisku „Pracuje" i ikon) 48 ---- */
 main{padding:6px max(12px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 76px) max(12px,env(safe-area-inset-left));touch-action:pan-y}
 .gr{margin:0;height:24px;display:flex;align-items:center;padding:0 4px;font:600 13px/1 var(--fn);text-transform:uppercase;letter-spacing:.06em;color:var(--fg2)}
 .os{position:relative;background:var(--sur);border:var(--bw) solid var(--soft);border-radius:var(--r-m);padding:5px 8px 5px 10px;margin-bottom:4px;transition:transform 160ms var(--e)}
@@ -98,13 +102,47 @@ main{padding:6px max(12px,env(safe-area-inset-right)) calc(env(safe-area-inset-b
 /* „Wyczyść wpis": na dotyku przytrzymanie karty; mała ikona tylko tam, gdzie jest mysz (dla czytników ekranu zostaje w drzewie) */
 .cz{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);opacity:0;pointer-events:none;color:var(--fg2)}
 .cz svg{width:18px;height:18px;display:block;pointer-events:none}
-.t{position:relative;flex:1 1 0;min-width:0;height:48px;border-radius:12px;border:var(--bw) solid var(--line);background:var(--sur);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
-.t small{font-size:11px;line-height:1;color:var(--fg2);text-transform:uppercase;letter-spacing:.05em}
-.t b{font:700 23px/1 var(--fn);color:var(--fg)}
-.t.pusty{border-style:dashed}
-.t.pusty b{color:var(--fg2)}
-.t.ciag,.t.ciag:active{border-color:var(--acc);border-style:solid;border-width:2px;transform:scale(1.05);z-index:2;background:var(--sel)}
-.prac{flex:1 1 0;min-width:0;height:48px;padding:0 8px;border-radius:12px;border:var(--bw) solid var(--line);background:var(--sur);display:flex;align-items:center;justify-content:flex-start;gap:6px;font-weight:600;font-size:16px;white-space:nowrap;overflow:hidden}
+/* kafle Start / Koniec zostają tylko dla wpisu „praca" bez kompletu godzin (np. dni wpisane z list) - wtedy paska nie ma z czego narysować */
+.rz>.t{position:relative;flex:1 1 0;min-width:0;height:48px;border-radius:12px;border:var(--bw) solid var(--line);background:var(--sur);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.rz>.t small{font-size:11px;line-height:1;color:var(--fg2);text-transform:uppercase;letter-spacing:.05em}
+.rz>.t b{font:700 23px/1 var(--fn);color:var(--fg)}
+.rz>.t.pusty{border-style:dashed}
+.rz>.t.pusty b{color:var(--fg2)}
+
+/* ---- pasek godzin: oś czasu z odcinkiem pracy i dwoma uchwytami. Uchwyt przesuwa się palcem w bok, stuknięcie otwiera siatkę godzin.
+   Położenia idą ze zmiennych --s i --e (start i koniec w % osi), --q = ile % odcinka to godziny podstawowe (reszta to nadgodziny),
+   --il = liczba działek osi. Górne 24 px to godziny (etykiety uchwytów), dolne 24 px to tor. ---- */
+.pas{--lw:54px;--pg:4px;--pb:15px;position:relative;flex:1 1 0;min-width:0;height:48px;padding:0 var(--pb);touch-action:pan-y;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.pi{position:relative;height:48px}
+.pi>i{position:absolute;display:block;pointer-events:none}
+.po{left:calc(-1*var(--pb));right:calc(-1*var(--pb));top:32px;height:8px;border-radius:4px;background:var(--soft)}
+.pd{left:0;right:0;top:27px;height:18px;border-right:1px solid var(--line);background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px calc(100%/var(--il)))}
+.ps{left:calc(var(--s)*1%);width:calc((var(--e) - var(--s))*1%);top:29px;height:14px;border-radius:3px;background:linear-gradient(90deg,var(--pas) calc(var(--q)*1%),var(--sig) 0)}
+.pl{position:absolute;top:11px;transform:translateX(-50%);font:600 11px/12px var(--fn);color:var(--fg2);opacity:.8;pointer-events:none}
+/* uchwyty stoją na zewnątrz odcinka (start po lewej, koniec po prawej), więc nawet przy pół godzinie pracy nie nachodzą na siebie */
+.pk{top:25px;width:14px;height:22px;background:var(--sur);border:2px solid var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.22)}
+.pk::after{content:'';position:absolute;left:2.5px;top:5px;width:1.5px;height:8px;border-radius:1px;background:var(--fg2);box-shadow:3.5px 0 0 var(--fg2)}
+.ks{left:calc(var(--s)*1%);transform:translateX(-100%);border-radius:7px 3px 3px 7px}
+.kk{left:calc(var(--e)*1%);border-radius:3px 7px 7px 3px}
+.pk.ciag{background:var(--fg)}
+.pk.ciag::after{background:var(--sur);box-shadow:3.5px 0 0 var(--sur)}
+/* przycisk uchwytu = godzina nad torem + cel dotyku 54x48. Stoi nad swoim końcem odcinka; przy krótkim odcinku i przy brzegach
+   odsuwa się tak, żeby obie godziny były całe i obok siebie (to samo liczy pasEtyk() w skrypcie) */
+.pas .t{position:absolute;top:0;width:var(--lw);height:48px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;border-radius:10px;touch-action:pan-y;cursor:ew-resize}
+.pas .t[data-a="start"]{left:clamp(calc(-1*var(--pb)),min(calc(var(--s)*1% - var(--lw)/2),calc((var(--s) + var(--e))*.5% - var(--lw) - var(--pg)/2)),calc(100% + var(--pb) - 2*var(--lw) - var(--pg)))}
+.pas .t[data-a="koniec"]{left:clamp(calc(var(--lw) + var(--pg) - var(--pb)),max(calc(var(--e)*1% - var(--lw)/2),calc((var(--s) + var(--e))*.5% + var(--pg)/2)),calc(100% + var(--pb) - var(--lw)))}
+.pas .t b{display:block;height:24px;border-radius:7px;font:700 22px/24px var(--fn);color:var(--fg);text-align:center;white-space:nowrap}
+.pas .t:active b{background:var(--soft)}
+.pas .t.ciag b,.pas .t.ciag:active b{background:var(--sel)}
+.pas .t.ciag,.pas .t.ciag:active{transform:none}
+.pas .t.blysk{animation:none}
+.pas .t.blysk b{animation:bl 600ms ease-out}
+/* zamknięty miesiąc: pasek tylko pokazuje godziny, uchwytów nie ma */
+.pas.zam{cursor:default}
+.pas.zam .pk{display:none}
+.os .pas .t:disabled{opacity:1;cursor:default}
+.pas.ciag [data-tip]::after{display:none}
+.prac{flex:1 1 0;min-width:0;height:48px;padding:0 8px;border-radius:12px;border:var(--bw) solid var(--line);background:var(--sur);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;line-height:1;font-weight:600;font-size:16px;white-space:nowrap;overflow:hidden}
 .prac small{font:600 16px/1 var(--fn);color:var(--fg2);min-width:0;overflow:hidden;text-overflow:ellipsis}
 .pon{display:block;width:100%;min-height:44px;margin-top:5px;padding:5px 10px;border-radius:10px;background:var(--badbg);color:var(--bad);text-align:left}
 .pon b{display:block;font-weight:600;font-size:15px}
@@ -115,7 +153,7 @@ main{padding:6px max(12px,env(safe-area-inset-right)) calc(env(safe-area-inset-b
 .pusto{text-align:center;color:var(--fg2);padding:30px 0}
 @media (pointer:coarse){.os{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
 
-/* ---- duży podgląd godziny przy przeciąganiu kafla ---- */
+/* ---- duży podgląd godziny przy przesuwaniu uchwytu paska ---- */
 .dym{position:fixed;left:0;top:0;z-index:9;min-width:132px;padding:8px 16px 10px;border-radius:18px;background:var(--fg);color:var(--bg);text-align:center;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.28);will-change:transform}
 .dym small{display:block;font-size:13px;line-height:1.3;opacity:.8;white-space:nowrap}
 .dym b{display:block;font:700 48px/1 var(--fn);letter-spacing:.01em}
@@ -167,11 +205,12 @@ main{padding:6px max(12px,env(safe-area-inset-right)) calc(env(safe-area-inset-b
 .anuluj{display:block;width:100%;height:56px;margin-top:8px;border-radius:var(--r-m);background:var(--soft);font-weight:600}
 
 /* ---- informacja zwrotna pod palcem ---- */
-.t:active,.prac:active,.ic:active,.siatka button:active,.lista button:active,.ik:active,.inna:active,.dzb:active,#zbw:active{background:var(--soft)}
+.rz>.t:active,.prac:active,.ic:active,.siatka button:active,.lista button:active,.ik:active,.inna:active,.dzb:active,#zbw:active{background:var(--soft)}
 .szyb button:active,.brama button:active,.baner button.gl:active{background:var(--accd)}
 @media (hover:hover) and (pointer:fine){
-  .t:hover,.prac:hover,.gora .ic:hover,.siatka button:hover:not(:disabled),.lista button:hover,.ik:hover,.inna:hover,#zbw:hover{border-color:var(--fg2)}
+  .rz>.t:hover,.prac:hover,.gora .ic:hover,.siatka button:hover:not(:disabled),.lista button:hover,.ik:hover,.inna:hover,#zbw:hover{border-color:var(--fg2)}
   .rz .ic:hover:not(.on):not(:disabled){background:var(--soft);color:var(--fg)}
+  .pas .t:hover:not(:disabled):not(.ciag) b{background:var(--soft)}
   .cz{position:relative;flex:none;width:32px;height:44px;margin:-5px -2px;overflow:visible;clip-path:none;opacity:.55;pointer-events:auto;border-radius:10px;display:grid;place-items:center}
   .cz:hover,.cz:focus-visible{opacity:1;background:var(--soft)}
   /* własny dymek z nazwą ikony */
@@ -180,6 +219,10 @@ main{padding:6px max(12px,env(safe-area-inset-right)) calc(env(safe-area-inset-b
   [data-tip]:hover::after,[data-tip]:focus-visible::after{opacity:1;transform:translateX(-50%);transition-delay:180ms}
   .gora [data-tip]::after{left:auto;right:0;transform:translateY(3px) scale(.97);transform-origin:100% 100%}
   .gora [data-tip]:hover::after,.gora [data-tip]:focus-visible::after{transform:none}
+  /* dymki uchwytów paska: równane do brzegu uchwytu, żeby nie wychodziły poza kartę */
+  .pas [data-tip]::after{left:0;transform:translateY(3px) scale(.97);transform-origin:0 100%}
+  .pas [data-a="koniec"][data-tip]::after{left:auto;right:0;transform-origin:100% 100%}
+  .pas [data-tip]:hover::after,.pas [data-tip]:focus-visible::after{transform:none}
 }
 
 /* ---- brama ---- */
@@ -232,6 +275,7 @@ main{padding:6px max(12px,env(safe-area-inset-right)) calc(env(safe-area-inset-b
   </div>
   <button type="button" class="inny" id="inny" hidden></button>
   <div class="zamkp" id="zamkP" hidden>Miesiąc zamknięty — tylko podgląd</div>
+  <button type="button" class="podp" id="podp" hidden><span>Przesuń koniec paska — zmienisz godziny</span><b>OK</b></button>
   <div class="stan"><span class="pig" id="pig" role="status"><i></i><span id="pigT"></span></span><span class="licz" id="licz"></span></div>
 </header>
 <div id="ban"></div>
@@ -326,6 +370,49 @@ function podsumuj(osoby, wpisy, d){
 }
 function osobSl(n){ const j = n % 10, d = n % 100; return n+' '+(n === 1 ? 'osoba' : j >= 2 && j <= 4 && !(d >= 12 && d <= 14) ? 'osoby' : 'osób'); }
 function dlaOsob(n){ return n === 1 ? '1 osoby' : n+' osób'; }
+/* PASEK GODZIN - przeliczenia osi czasu. Minuty liczone od północy; oś zwykle 5:00-22:00, a gdy wpis z niej wystaje albo palec przytrzyma uchwyt przy krawędzi - cała doba. */
+const PAS_KROK = 30, PAS_OD = 300, PAS_DO = 1320;
+/* wymiary do układu godzin nad paskiem - te same co w CSS (.pas: --lw, --pg, --pb); PAS_W to najwęższy pasek, jaki się zdarza */
+const PAS_W = 220, PAS_LW = 54, PAS_PG = 4, PAS_PB = 15;
+function pasSkala(s, e){ return s < PAS_OD || e > PAS_DO ? [0, 1440] : [PAS_OD, PAS_DO]; }
+/* minuty -> ułamek szerokości osi (0-1) i z powrotem: x palca -> minuty (jeszcze bez zaokrąglenia) */
+function pasUl(m, lo, hi){ return Math.max(0, Math.min(1, (m - lo)/(hi - lo))); }
+function pasMin(x, lewy, szer, lo, hi){ return szer > 0 ? lo + Math.max(0, Math.min(1, (x - lewy)/szer))*(hi - lo) : lo; }
+function pasSnap(m, krok){ return Math.round(m/krok)*krok; }
+/* najbliższa kratka w stronę kier (+1 / -1); godzina spoza kratek (np. 15:15) najpierw do niej dochodzi */
+function pasKrok(m, kier, krok){ return kier > 0 ? Math.floor(m/krok)*krok + krok : Math.ceil(m/krok)*krok - krok; }
+/* granice dla przesuwanego końca: w osi, na kratce, start najpóźniej krok przed końcem, koniec najwcześniej krok po starcie
+   i najpóźniej 23:30. Gdy nie ma żadnego dozwolonego miejsca, zostaje to, co było. */
+function pasOgr(pole, m, s, e, lo, hi, krok){
+  const d = Math.ceil(lo/krok)*krok, g = Math.floor(Math.min(hi, 1440 - krok)/krok)*krok;
+  if (pole === 'start'){ const max = Math.min(g, Math.floor((e - krok)/krok)*krok); return max < d ? s : Math.max(d, Math.min(max, m)); }
+  const min = Math.max(d, Math.ceil((s + krok)/krok)*krok); return min > g ? e : Math.max(min, Math.min(g, m));
+}
+/* który uchwyt jest bliżej x (xs, xe = położenie startu i końca) */
+function pasPole(x, xs, xe){ return x <= (xs + xe)/2 ? 'start' : 'koniec'; }
+/* ile minut na końcu odcinka to nadgodziny - ta sama reguła co godzWpisu() */
+function pasNad(w, d){
+  const min = mm(t5(w.koniec_t)) - mm(t5(w.start_t));
+  return Math.max(0, Math.min(min, Math.round(godzWpisu(w, d)[1]*60)));
+}
+/* lewe krawędzie godzin startu i końca (px od początku osi): każda stoi nad swoim końcem odcinka, ale nie nachodzą na siebie
+   i nie wychodzą poza pasek (oś szer + margines brzeg z obu stron). Ten sam wzór jest w CSS (.pas .t). */
+function pasEtyk(xs, xe, szer, lw, odst, brzeg){
+  const sr = (xs + xe)/2;
+  return [
+    Math.max(-brzeg, Math.min(Math.min(xs - lw/2, sr - lw - odst/2), szer + brzeg - 2*lw - odst)),
+    Math.max(lw + odst - brzeg, Math.min(Math.max(xe - lw/2, sr + odst/2), szer + brzeg - lw))
+  ];
+}
+/* małe liczby godzin na osi: [{m, l (% osi), u (ukryta, bo zasłoniłaby ją godzina uchwytu)}] */
+function pasLiczby(s, e, lo, hi){
+  const co = hi - lo > PAS_DO - PAS_OD ? 360 : 180, et = pasEtyk(pasUl(s, lo, hi)*PAS_W, pasUl(e, lo, hi)*PAS_W, PAS_W, PAS_LW, PAS_PG, PAS_PB), r = [];
+  for (let m = Math.floor(lo/co)*co + co; m < hi; m += co){
+    const x = pasUl(m, lo, hi)*PAS_W;
+    r.push({ m, l: Math.round(pasUl(m, lo, hi)*10000)/100, u: et.some(l => x > l - 9 && x < l + PAS_LW + 9) });
+  }
+  return r;
+}
 /*</LOGIKA>*/
 
 const dzisIso = () => iso(new Date());
@@ -337,8 +424,8 @@ function zapiszKol(){ if (DEMO) return; LS.set('kolejka', kolejka); LS.set('bled
 /* ---- godziny domyślne: osobne ustawienie, zmieniane tylko w menu „⋯" na dole (nigdy przez wybór godziny u osoby) ---- */
 const GODZ = /^([01]\d|2[0-3]):[0-5]\d$/;
 function domyslne(){
-  const s = LS.get('domS', '07:00'), k = LS.get('domK', '15:00');
-  return GODZ.test(s) && GODZ.test(k) && mm(k) > mm(s) ? [s, k] : ['07:00', '15:00'];
+  const s = LS.get('domS', '06:00'), k = LS.get('domK', '14:00');
+  return GODZ.test(s) && GODZ.test(k) && mm(k) > mm(s) ? [s, k] : ['06:00', '14:00'];
 }
 function zakres(){ const d = domyslne(); return fmt(d[0])+'–'+fmt(d[1]); }
 
@@ -504,7 +591,7 @@ async function odswiezOsoby(){
     const j = await rpc('godz_start');
     if (t !== token || $('hd').hidden) return false;
     if (j.rola === 'kontrola'){ rola = j.rola; tylkoPodglad(); return false; }
-    /* otwarty arkusz albo przeciągany kafel: listy nie podmieniamy pod palcem, spróbujemy przy następnej okazji */
+    /* otwarty arkusz albo przesuwany uchwyt paska: listy nie podmieniamy pod palcem, spróbujemy przy następnej okazji */
     if (arkOtw || (ciag && ciag.on)){ osobyCzas = 0; return false; }
     rola = j.rola;
     const nowe = ulozOsoby(j.pracownicy);
@@ -526,12 +613,17 @@ function baner(){
   $('bk').onclick = async () => { try { await navigator.clipboard.writeText(location.origin + location.pathname + '#k=' + token); toast('Skopiowano link dostępu'); } catch(e){ toast('Nie udało się skopiować'); } };
   $('bo').onclick = () => { LS.set('baner', true); $('ban').innerHTML = ''; };
 }
+/* dopóki palec przesuwa uchwyt paska, lista nie jest podmieniana - wczytywanie czeka na koniec gestu */
+async function poGescie(){ while (ciag && ciag.on) await new Promise(ok => setTimeout(ok, 120)); }
 async function wczytaj(){
+  if (ciag && ciag.on) await poGescie();
   const [r, m] = dzien.split('-').map(Number), km = r+'-'+m, pre = dzien.slice(0,7);
   let zBazy = false;
   laduje = true; rysuj();
   try {
     const nr = zapisNr, j = await rpc('godz_miesiac', { p_rok:r, p_miesiac:m });
+    /* odpowiedź przyszła w trakcie przesuwania uchwytu: poczekaj, aż palec puści (zapis z tego gestu zostaje w kolejce i jest nakładany niżej) */
+    if (ciag && ciag.on) await poGescie();
     /* w trakcie wczytywania baza przyjęła zapis z kolejki - ta odpowiedź może być sprzed zapisu, więc wczytaj jeszcze raz */
     if (nr !== zapisNr){ if (wysylam) await new Promise(ok => setTimeout(ok, 300)); return wczytaj(); }
     zamkM[pre] = !!j.zamkniety;
@@ -547,6 +639,7 @@ async function wczytaj(){
   } catch(e){
     if (!e.siec && brakDost(e.message)){ laduje = false; return brama('Ten link nie działa. Poproś o nowy.'); }
     if (e.siec) bezSieci = true; else bladWcz = true;
+    if (ciag && ciag.on) await poGescie();
   }
   laduje = false; rysuj();
   /* automat tylko po udanym wczytaniu z bazy miesiąca, który jest teraz na ekranie */
@@ -579,6 +672,36 @@ function ikona(s, stat, dis){
   const on = stat === s;
   return '<button type="button" class="ic i-'+s+(on?' on':'')+'" data-a="s" data-s="'+s+'" aria-label="'+ST[s]+'" title="'+ST[s]+'" data-tip="'+ST[s]+(on?' — kliknij, aby wrócić do pracy':'')+'" aria-pressed="'+on+'"'+dis+'>'+IK[s]+'</button>';
 }
+/* ---- pasek godzin: odcinek pracy na osi czasu, dwa uchwyty (przyciski .t jak dawne kafle - stuknięcie otwiera siatkę godzin) ---- */
+function pasOk(w){ return !!w && w.status === 'praca' && !!w.start_t && !!w.koniec_t && mm(t5(w.koniec_t)) > mm(t5(w.start_t)); }
+function pasOpis(a, m){ return (a === 'start' ? 'Start ' : 'Koniec ')+fmt(zT(m))+', przesuń w bok albo stuknij'; }
+/* zmienne CSS paska: --s, --e (start i koniec w % osi), --q (ile % odcinka to godziny podstawowe), --il (działki osi: co godzinę albo co 3 h) */
+function pasZm(s, e, lo, hi, nad){
+  const f = m => Math.round(pasUl(m, lo, hi)*10000)/100;
+  return '--s:'+f(s)+';--e:'+f(e)+';--q:'+(e > s ? Math.round((1 - nad/(e - s))*10000)/100 : 100)+';--il:'+(hi - lo > PAS_DO - PAS_OD ? 8 : (hi - lo)/60);
+}
+function uchwyt(a, m, dis){
+  return '<button type="button" class="t" data-a="'+a+'" aria-label="'+pasOpis(a, m)+'" aria-keyshortcuts="ArrowLeft ArrowRight" data-tip="'+(a === 'start' ? 'Start' : 'Koniec')+' — przeciągnij"'+dis+'><b>'+fmt(zT(m))+'</b></button>';
+}
+function pasek(w, dis){
+  const s = mm(t5(w.start_t)), e = mm(t5(w.koniec_t)), sk = pasSkala(s, e), lo = sk[0], hi = sk[1];
+  return '<div class="pas'+(dis ? ' zam' : '')+'" data-lo="'+lo+'" data-hi="'+hi+'" style="'+pasZm(s, e, lo, hi, pasNad(w, dzien))+'">'+pasWn(s, e, lo, hi, dis)+'</div>';
+}
+function pasWn(s, e, lo, hi, dis){
+  return '<div class="pi"><i class="po"></i><i class="pd"></i><i class="ps"></i>'+
+    pasLiczby(s, e, lo, hi).map(x => '<span class="pl" aria-hidden="true" style="left:'+x.l+'%"'+(x.u ? ' hidden' : '')+'>'+(x.m/60)+'</span>').join('')+
+    '<i class="pk ks"></i><i class="pk kk"></i>'+uchwyt('start', s, dis)+uchwyt('koniec', e, dis)+'</div>';
+}
+/* to samo na żywej karcie (w trakcie przesuwania i po odpowiedzi bazy) - bez podmiany elementów */
+function pasUstaw(pas, s, e, nad){
+  const lo = +pas.dataset.lo, hi = +pas.dataset.hi, l = pasLiczby(s, e, lo, hi);
+  pas.style.cssText = pasZm(s, e, lo, hi, nad);
+  [['start', s], ['koniec', e]].forEach(x => {
+    const b = pas.querySelector('.t[data-a="'+x[0]+'"]'); if (!b) return;
+    b.firstChild.textContent = fmt(zT(x[1])); b.setAttribute('aria-label', pasOpis(x[0], x[1]));
+  });
+  pas.querySelectorAll('.pl').forEach((el, i) => { if (l[i]) el.hidden = l[i].u; });
+}
 function czas(a, et, v, dis){ v = t5(v); return '<button type="button" class="t '+(v?'jest':'pusty')+'" data-a="'+a+'" aria-label="'+et+(v?' '+fmt(v):' — ustaw')+'"'+dis+'><small>'+et+'</small><b>'+(v?fmt(v):'–:––')+'</b></button>'; }
 function wynik(w){
   if (!w) return '';
@@ -589,12 +712,15 @@ function wynik(w){
 }
 function karta(p){
   const k = kl(p.id, dzien), w = wpisy[k], praca = !!w && w.status === 'praca', stat = w && !praca ? w.status : null, e = bledy[k], dis = zamk ? ' disabled' : '';
+  /* kto pracuje i ma obie godziny: sam pasek na całą szerokość. Powód nieobecności wybiera się po stuknięciu „nieobecny" w górnej linii
+     (karta pokazuje wtedy ikony). Wpis „praca" bez kompletu godzin zostaje przy kaflach Start / Koniec. */
+  const rz = pasOk(w) ? pasek(w, dis)
+    : (praca ? czas('start', 'Start', w.start_t, dis) + czas('koniec', 'Koniec', w.koniec_t, dis)
+             : '<button type="button" class="prac" data-a="prac" aria-label="Pracuje, '+zakres()+'"'+dis+'>Pracuje<small>'+zakres()+'</small></button>')+
+      ikona('urlop', stat, dis)+ikona('chorobowe', stat, dis)+ikona('opieka', stat, dis)+ikona('wolne', stat, dis);
   return '<section class="os'+(e?' zle':'')+(!w?' brak':'')+(stat?' off s-'+esc(stat):'')+'" data-p="'+esc(p.id)+'"><div class="gora"><span class="n">'+esc(p.nazwisko+' '+(p.imie||''))+'</span><span class="h">'+wynik(w)+'</span>'+
     (w ? '<button type="button" class="cz" data-a="usun" aria-label="Wyczyść wpis" title="Wyczyść wpis" data-tip="Wyczyść wpis"'+dis+'>'+IK.usun+'</button>' : '')+
-    ikona('nieobecny', stat, dis)+'</div><div class="rz">'+
-    (praca ? czas('start', 'Start', w.start_t, dis) + czas('koniec', 'Koniec', w.koniec_t, dis)
-           : '<button type="button" class="prac" data-a="prac" aria-label="Pracuje, '+zakres()+'"'+dis+'>Pracuje<small>'+zakres()+'</small></button>')+
-    ikona('urlop', stat, dis)+ikona('chorobowe', stat, dis)+ikona('opieka', stat, dis)+ikona('wolne', stat, dis)+'</div>'+
+    ikona('nieobecny', stat, dis)+'</div><div class="rz">'+rz+'</div>'+
     (e ? '<button type="button" class="pon" data-a="ponow"><b>Nie zapisano — stuknij, aby ponowić</b><small>'+esc(zdanie(e.kod))+'</small></button>' : '')+'</section>';
 }
 function rysuj(){
@@ -609,7 +735,7 @@ function rysuj(){
   M.innerHTML = h; liczniki();
 }
 function elOs(pid){ return M.querySelector('.os[data-p="'+(window.CSS && CSS.escape ? CSS.escape(String(pid)) : String(pid))+'"]'); }
-/* Podmiana jednej karty zamiast całej listy; fokus wraca na ten sam przycisk, zmienione kafle błyskają. */
+/* Podmiana jednej karty zamiast całej listy; fokus wraca na ten sam przycisk, zmienione godziny błyskają. */
 function odswiez(pid, pola){
   const el = elOs(pid), p = osoby.find(x => String(x.id) === String(pid));
   if (!el || !p) return;
@@ -624,10 +750,21 @@ function aktGodz(pid){
   const el = elOs(pid), p = osoby.find(x => String(x.id) === String(pid));
   if (!el || !p) return;
   if (el.classList.contains('zle')) return odswiez(pid);
-  const h = el.querySelector('.h'); if (h) h.innerHTML = wynik(wp(p));
+  /* ten pasek jest właśnie pod palcem - godziny na karcie pokazują to, co ustawia palec */
+  if (ciag && ciag.on && ciag.p === p) return;
+  const w = wp(p), h = el.querySelector('.h'), pas = el.querySelector('.pas');
+  if (h) h.innerHTML = wynik(w);
+  /* baza mogła inaczej podzielić godziny na podstawowe i nadgodziny - kolor odcinka idzie za nią */
+  if (pas && pasOk(w)) pasUstaw(pas, mm(t5(w.start_t)), mm(t5(w.koniec_t)), pasNad(w, dzien));
 }
+/* ---- podpowiedź o przesuwaniu paska: jedna linia pod nagłówkiem, znika po „OK" albo po pierwszym przesunięciu (w trybie demo nie jest zapamiętywana) ---- */
+let podpOff = DEMO ? false : !!LS.get('podp', false);
+function podpZamknij(){ if (podpOff) return; podpOff = true; if (!DEMO) LS.set('podp', true); $('podp').hidden = true; }
+$('podp').onclick = podpZamknij;
 function liczniki(){
   pig();
+  /* podpowiedź o pasku ma sens dopiero wtedy, gdy na ekranie jest choć jeden pasek do przesuwania */
+  $('podp').hidden = podpOff || zamk || !M.querySelector('.pas:not(.zam)');
   const gr = {}; osoby.forEach(p => gr[p.grupa] = (gr[p.grupa]||0) + 1);
   M.querySelectorAll('.gr').forEach(h => { const g = h.dataset.g; h.textContent = (GR[g] || g || 'Pozostali')+' · '+(gr[g]||0); });
   $('licz').textContent = DEMO ? 'demo' : '';
@@ -788,7 +925,10 @@ function wyczysc(p){ if (wpisy[kl(p.id, dzien)]) akcja([{ pid:p.id, zm:{ usun:tr
 let bezKlik = 0;
 M.addEventListener('click', e => {
   if (Date.now() - bezKlik < 400) return;
-  const b = e.target.closest('button[data-a]'); if (!b || b.disabled) return;
+  let b = e.target.closest('button[data-a]');
+  /* stuknięcie w pasek: gałka pod palcem, godzina pod palcem, a obok nich - bliższy uchwyt (Enter na uchwycie nie ma współrzędnych: zostaje ten uchwyt) */
+  const pas = e.target.closest('.pas'); if (pas) b = pas.querySelector('.t[data-a="'+pasKtory(pas, e.clientX, e.clientY, e.target)+'"]');
+  if (!b || b.disabled) return;
   const os = b.closest('.os'); if (!os) return;
   const p = osoby.find(x => String(x.id) === os.dataset.p); if (!p) return;
   const pid = p.id, k = kl(pid, dzien), w = wpisy[k] || {}, a = b.dataset.a;
@@ -804,7 +944,7 @@ M.addEventListener('click', e => {
     if (w.status === s) doPracy(p); else akcja([{ pid, zm:{ status:s } }], nazw(p)+': '+ST[s].toLowerCase());
   }
 });
-M.addEventListener('contextmenu', e => { const c = e.target.closest ? e.target.closest('.t') || (Date.now() - dlugiKiedy < 1200 || dlugi ? e.target.closest('.os') : null) : null; if (c) e.preventDefault(); });
+M.addEventListener('contextmenu', e => { const c = e.target.closest ? e.target.closest('.t,.pas') || (Date.now() - dlugiKiedy < 1200 || dlugi ? e.target.closest('.os') : null) : null; if (c) e.preventDefault(); });
 
 /* ---- akcje zbiorcze (dolny pasek „⋯") - tylko osoby ze statusem „praca" ---- */
 function zbiorczo(pole, t){
@@ -840,7 +980,8 @@ $('zbw').onclick = () => {
 
 /* ---- zmiana dnia ---- */
 function idz(nowy, kier){
-  if (nowy === dzien) return;
+  /* w trakcie przesuwania uchwytu dzień się nie zmienia (zapis z gestu trafiłby do innego dnia) */
+  if (nowy === dzien || (ciag && ciag.on)) return;
   const zm = nowy.slice(0,7) !== dzien.slice(0,7), d = new Date(nowy+'T12:00:00');
   dzien = nowy; toastOff();
   /* inny miesiąc: blokada zamknięcia nie może zostać po poprzednim (np. gdy wczytanie nie uda się bez zasięgu) */
@@ -857,41 +998,109 @@ function doDzis(){ const dz = dzisIso(); if (dzien !== dz) idz(dz, dz > dzien ? 
 $('pop').onclick = () => przesun(-1, true); $('nast').onclick = () => przesun(1, true);
 $('dz').onclick = doDzis; $('inny').onclick = doDzis;
 
-/* ---- gesty: przytrzymaj kafel i przesuń góra-dół (godzina, krok 15 min), przesuń listę w bok (dzień), przytrzymaj kartę (wyczyść wpis) ---- */
-const KROK = 15, PX = 16;
-let ciag = null, prz = null, dlugi = null, dlugiKiedy = 0;
+/* ---- gesty: przesuń uchwyt paska w bok (godzina, krok 30 min), przesuń listę w bok (dzień), przytrzymaj kartę (wyczyść wpis) ---- */
+let ciag = null, prz = null, dlugi = null, dlugiKiedy = 0, brzT = 0;
 function wibr(ms){ try { if (navigator.vibrate) navigator.vibrate(ms); } catch(e){} }
-/* duży podgląd nad palcem (pod palcem byłby zasłonięty) */
-function dymek(c, y){
-  const el = $('dym'); if (!c){ el.hidden = true; return; }
-  if (el.hidden){
-    el.hidden = false;
-    const r = c.el.getBoundingClientRect(), pol = el.offsetWidth/2 + 8;
-    c.dx = Math.max(pol, Math.min(window.innerWidth - pol, r.left + r.width/2)); c.dh = el.offsetHeight;
+/* który uchwyt: najpierw gałka pod palcem (przy brzegu osi leży czasem pod przyciskiem drugiej godziny), potem godzina pod palcem,
+   a gdy palec jest na torze - bliższy */
+function pasKtory(pas, x, y, cel){
+  const a = pas.querySelector('.ks').getBoundingClientRect(), k = pas.querySelector('.kk').getBoundingClientRect();
+  if (a.width && y >= a.top - 4 && y <= a.bottom + 4){
+    const da = Math.max(a.left - x, x - a.right, 0), dk = Math.max(k.left - x, x - k.right, 0);
+    if (Math.min(da, dk) <= 4 && da !== dk) return da < dk ? 'start' : 'koniec';
   }
-  const st = c.pole === 'start', a = st ? c.w : c.inny, b = st ? c.inny : c.w;
-  $('dymG').textContent = fmt(zT(c.w));
-  $('dymR').textContent = a != null && b != null && b > a ? 'razem '+hh((b - a - c.przerwa)/60)+' h' : 'góra / dół';
-  let ty = y - c.dh - 56; if (ty < 8) ty = y + 64;
-  el.style.transform = 'translate('+Math.round(c.dx)+'px,'+Math.round(ty)+'px) translateX(-50%)';
+  const b = cel && cel.closest ? cel.closest('.t') : null;
+  if (b && pas.contains(b)) return b.dataset.a;
+  return pasPole(x, a.right, k.left);
 }
-function ciagStart(){
-  const c = ciag; if (!c || c.on) return;
-  const os = c.el.closest('.os');
-  if (!os || !document.contains(c.el) || arkOtw || zamk){ ciag = null; return; }
-  const p = osoby.find(x => String(x.id) === os.dataset.p); if (!p){ ciag = null; return; }
-  const w = wpisy[kl(p.id, dzien)] || {}, pole = c.el.dataset.a, st = pole === 'start', dom = domyslne();
-  c.p = p; c.pole = pole; c.stara = t5(st ? w.start_t : w.koniec_t); c.przerwa = +w.przerwa_min||0;
-  c.inny = st ? (w.koniec_t ? mm(t5(w.koniec_t)) : null) : (w.start_t ? mm(t5(w.start_t)) : null);
-  c.min = !st && c.inny != null ? c.inny + KROK : 0; c.max = st && c.inny != null ? c.inny - KROK : 1440 - KROK;
-  if (c.min > c.max){ c.min = 0; c.max = 1440 - KROK; }
-  c.baza = Math.max(c.min, Math.min(c.max, Math.round(mm(c.stara || dom[st ? 0 : 1]) / KROK) * KROK));
-  c.w = c.baza; c.on = true; prz = null;
-  c.el.classList.add('ciag'); c.el.style.touchAction = 'none';
-  try { c.el.setPointerCapture(c.id); } catch(e){}
-  $('dymT').textContent = (st ? 'Start · ' : 'Koniec · ')+nazw(p);
-  c.el.querySelector('b').textContent = fmt(zT(c.w)); dymek(c, c.ly);
-  wibr(12);
+/* czy palec trzyma sam uchwyt (godzinę albo gałkę z zapasem 22 px) - wtedy uchwyt nie przeskakuje pod palec */
+function pasTrzyma(pas, pole, x, cel){
+  const b = cel && cel.closest ? cel.closest('.t') : null, g = pas.querySelector(pole === 'start' ? '.ks' : '.kk').getBoundingClientRect();
+  return (!!b && b.dataset.a === pole) || Math.abs(x - (pole === 'start' ? g.right : g.left)) <= 22;
+}
+/* duży podgląd nad kartą (pod palcem byłby zasłonięty); w poziomie idzie za palcem */
+function dymek(c, x, y){
+  const el = $('dym'); if (!c){ el.hidden = true; return; }
+  if (el.hidden){ el.hidden = false; c.dh = el.offsetHeight; }
+  const pol = el.offsetWidth/2 + 8, gora = c.el.getBoundingClientRect().top;
+  let ty = gora - c.dh - 44; if (ty < 8) ty = y + 64;
+  el.style.transform = 'translate('+Math.round(Math.max(pol, Math.min(window.innerWidth - pol, x)))+'px,'+Math.round(ty)+'px) translateX(-50%)';
+}
+/* Przesuwanie zaczyna się od razu, gdy palec ruszy w bok (bez przytrzymania). Ruch w pionie zostaje przewijaniem listy. */
+function ciagStart(e){
+  const c = ciag, os = c.el.closest('.os'), p = os && document.contains(os) ? osoby.find(x => String(x.id) === os.dataset.p) : null, w = p && wp(p);
+  if (!p || arkOtw || zamk || !pasOk(w)){ ciag = null; return; }
+  const r = c.el.querySelector('.pi').getBoundingClientRect();
+  c.p = p; c.os = os; c.przerwa = +w.przerwa_min||0;
+  c.s0 = c.s = mm(t5(w.start_t)); c.e0 = c.e = mm(t5(w.koniec_t));
+  c.lo = +c.el.dataset.lo; c.hi = +c.el.dataset.hi; c.lewy = r.left; c.szer = r.width;
+  /* uchwyt złapany za godzinę nie przeskakuje pod palec: zostaje odstęp z chwili dotknięcia. Palec na torze = uchwyt idzie pod palec. */
+  c.od = c.uchw ? c.x - (r.left + pasUl(c.pole === 'start' ? c.s : c.e, c.lo, c.hi)*r.width) : 0;
+  c.on = true; c.rys = false;
+  c.el.classList.add('ciag');
+  c.el.querySelector('.t[data-a="'+c.pole+'"]').classList.add('ciag');
+  c.el.querySelector(c.pole === 'start' ? '.ks' : '.kk').classList.add('ciag');
+  try { c.el.setPointerCapture(c.id); } catch(e2){}
+  $('dymT').textContent = (c.pole === 'start' ? 'Start · ' : 'Koniec · ')+nazw(p);
+  wibr(12); ciagRuch(e.clientX, e.clientY);
+}
+function ciagRuch(x, y){
+  const c = ciag;
+  /* karta została podmieniona pod palcem (np. baza odrzuciła poprzedni zapis) - koniec przesuwania, bez zapisu */
+  if (!document.contains(c.el)){ ciag = null; bezKlik = Date.now(); dymek(null); return; }
+  /* godzina spoza kratek (np. 7:15) zostaje sobą, dopóki palec nie odejdzie od niej o pół kratki - powrót palca na miejsce niczego nie zmienia */
+  const st = c.pole === 'start', m0 = st ? c.s0 : c.e0, xf = x - c.od;
+  c.lx = x; c.ly2 = y;
+  /* uchwyt przytrzymany przy krawędzi osi: godzina sama idzie dalej (ciagBrzeg), aż palec wróci do środka */
+  if (c.bt){
+    if (st ? xf > c.lewy + 12 : xf < c.lewy + c.szer - 12){ clearInterval(c.bt); c.bt = 0; c.od = x - (c.lewy + pasUl(st ? c.s : c.e, c.lo, c.hi)*c.szer); }
+    dymek(c, x, y); return;
+  }
+  const su = pasMin(xf, c.lewy, c.szer, c.lo, c.hi);
+  ciagPokaz(c, pasOgr(c.pole, Math.abs(su - m0) < PAS_KROK/2 ? m0 : pasSnap(su, PAS_KROK), c.s, c.e, c.lo, c.hi, PAS_KROK));
+  if ((st ? xf <= c.lewy + 1 && c.s > 0 : xf >= c.lewy + c.szer - 1 && c.e < 1440 - PAS_KROK)) brzT = c.bt = setInterval(ciagBrzeg, 330);
+  dymek(c, x, y);
+}
+/* palec trzyma uchwyt przy krawędzi: oś rozszerza się na całą dobę i co chwilę dochodzi pół godziny (pełna dowolność, np. budowa do nocy) */
+function ciagBrzeg(){
+  const c = ciag;
+  if (!c || !c.on || !c.bt || !document.contains(c.el)){ clearInterval(brzT); if (c) c.bt = 0; return; }
+  const st = c.pole === 'start';
+  if (c.hi - c.lo < 1440){
+    c.lo = 0; c.hi = 1440; c.el.dataset.lo = 0; c.el.dataset.hi = 1440;
+    c.el.innerHTML = pasWn(c.s, c.e, 0, 1440, '');
+    c.el.querySelector('.t[data-a="'+c.pole+'"]').classList.add('ciag');
+    c.el.querySelector(st ? '.ks' : '.kk').classList.add('ciag');
+    c.rys = false;
+  }
+  const m = pasOgr(c.pole, (st ? c.s : c.e) + (st ? -PAS_KROK : PAS_KROK), c.s, c.e, 0, 1440, PAS_KROK);
+  if (c.rys && m === (st ? c.s : c.e)){ clearInterval(c.bt); c.bt = -1; return; } /* -1: dalej tryb krawędzi, żeby powrót palca nie cofnął godziny skokiem */
+  ciagPokaz(c, m);
+}
+function ciagPokaz(c, m){
+  const st = c.pole === 'start';
+  if (!c.rys || m !== (st ? c.s : c.e)){
+    if (c.rys) wibr(m % 60 ? 4 : 9);
+    if (st) c.s = m; else c.e = m;
+    c.rys = true;
+    /* pasek, obie godziny, suma w górnej linii i dymek - wszystko na żywo, liczone tak jak przy zapisie */
+    const tmp = { status:'praca', start_t:zT(c.s), koniec_t:zT(c.e), przerwa_min:c.przerwa }, g = godzWpisu(tmp, dzien), h = c.os.querySelector('.h');
+    pasUstaw(c.el, c.s, c.e, pasNad(tmp, dzien));
+    if (h) h.innerHTML = wynik(tmp);
+    $('dymG').textContent = fmt(zT(m));
+    $('dymR').textContent = 'razem '+hh(g[0] + g[1])+' h'+(g[1] ? ' · nadgodziny '+hh(g[1])+' h' : '');
+  }
+}
+/* strzałki w lewo / w prawo na uchwycie: pół godziny, zapis od razu (kolejka i tak trzyma jeden wpis na osobę i dzień) */
+function pasKlawisz(b, kier){
+  if (zamk || (ciag && ciag.on)) return;
+  const os = b.closest('.os'), p = os && osoby.find(x => String(x.id) === os.dataset.p), w = p && wp(p);
+  if (!pasOk(w)) return;
+  const pole = b.dataset.a, st = pole === 'start', s = mm(t5(w.start_t)), e = mm(t5(w.koniec_t)), stara = st ? s : e;
+  const m = pasOgr(pole, pasKrok(stara, kier, PAS_KROK), s, e, 0, 1440, PAS_KROK);
+  if (m === stara) return;
+  const t = zT(m);
+  akcja([{ pid:p.id, zm: st ? { status:'praca', start_t:t } : { status:'praca', koniec_t:t } }], nazw(p)+(st ? ': start ' : ': koniec ')+fmt(t), [pole]);
 }
 function dlugiStop(){ if (!dlugi) return; clearTimeout(dlugi.timer); dlugi.el.classList.remove('trzym'); dlugi = null; }
 function dlugiStart(){
@@ -903,31 +1112,41 @@ function dlugiStart(){
   prz = null; bezKlik = Date.now(); wibr(18); wyczysc(p);
 }
 M.addEventListener('pointerdown', e => {
+  /* karta podmieniona pod palcem, a puszczenie palca nie dotarło (iOS wysyła je czasem do usuniętego elementu): stary gest nie może blokować następnych */
+  if (ciag && !document.contains(ciag.el)){ ciag = null; dymek(null); }
   if (!e.isPrimary || arkOtw || ciag || prz || dlugi || (e.pointerType === 'mouse' && e.button !== 0)) return;
-  const t = e.target.closest ? e.target.closest('.t') : null, os = e.target.closest ? e.target.closest('.os') : null;
-  if (t && !t.disabled && !zamk) ciag = { el:t, id:e.pointerId, x:e.clientX, y:e.clientY, ly:e.clientY, on:false, timer:setTimeout(ciagStart, 350) };
+  const pas = e.target.closest ? e.target.closest('.pas') : null, os = e.target.closest ? e.target.closest('.os') : null;
+  /* pasek godzin: tu palec w bok przesuwa uchwyt, więc nie zaczyna się ani zmiana dnia, ani przytrzymanie karty */
+  if (pas){
+    if (!zamk && !$('hd').hidden){ const pole = pasKtory(pas, e.clientX, e.clientY, e.target); ciag = { el:pas, id:e.pointerId, x:e.clientX, y:e.clientY, pole, uchw:pasTrzyma(pas, pole, e.clientX, e.target), on:false }; }
+    return;
+  }
   /* przytrzymanie karty poza przyciskami = „Wyczyść wpis" (na dotyku; przy myszy jest do tego mała ikona) */
-  else if (os && !zamk && e.pointerType !== 'mouse' && !e.target.closest('button')){ dlugi = { el:os, id:e.pointerId, x:e.clientX, y:e.clientY, timer:setTimeout(dlugiStart, 650) }; os.classList.add('trzym'); }
+  if (os && !zamk && e.pointerType !== 'mouse' && !e.target.closest('button')){ dlugi = { el:os, id:e.pointerId, x:e.clientX, y:e.clientY, timer:setTimeout(dlugiStart, 650) }; os.classList.add('trzym'); }
   if (e.pointerType !== 'mouse' && !$('hd').hidden) prz = { id:e.pointerId, x:e.clientX, y:e.clientY, lx:e.clientX, lt:e.timeStamp, v:0, dx:0, on:false };
 });
 window.addEventListener('pointermove', e => {
   if (dlugi && e.pointerId === dlugi.id && Math.hypot(e.clientX - dlugi.x, e.clientY - dlugi.y) > 8) dlugiStop();
   if (ciag && e.pointerId === ciag.id){
-    ciag.ly = e.clientY;
-    if (ciag.on){
-      const w = Math.max(ciag.min, Math.min(ciag.max, ciag.baza + Math.round((ciag.y - e.clientY)/PX)*KROK));
-      if (w !== ciag.w){ ciag.w = w; ciag.el.querySelector('b').textContent = fmt(zT(w)); wibr(w % 60 ? 4 : 9); }
-      dymek(ciag, e.clientY);
-      return;
-    }
-    if (Math.hypot(e.clientX - ciag.x, e.clientY - ciag.y) > 8){ clearTimeout(ciag.timer); ciag = null; }
+    /* mysz puszczona poza oknem (zgubione pointerup): gest kończy się bez zapisu, zamiast iść dalej za samym kursorem */
+    if (e.pointerType === 'mouse' && !(e.buttons & 1)){ koniecGestu(e, true); return; }
+    if (ciag.on){ ciagRuch(e.clientX, e.clientY); return; }
+    const dx = Math.abs(e.clientX - ciag.x), dy = Math.abs(e.clientY - ciag.y), mysz = e.pointerType === 'mouse';
+    /* Przesuwanie zaczyna się dopiero przy wyraźnym ruchu w bok - lekko skośny początek przewijania albo drgnięcie palca przy stuknięciu
+       nie może ruszyć godzin. Uchwyt pod palcem: 10 px (mysz 6 px) i 1,5 raza bardziej w bok niż w pion, jak przy zmianie dnia.
+       Palec na samym torze (uchwyt przeskoczy pod palec): 12 px i 2 razy bardziej w bok. Ruch w pionie zostaje przeglądarce
+       (przewijanie listy); mysz niczego nie przewija, więc u niej gest czeka, aż ruch pójdzie w bok. */
+    const prog = ciag.uchw ? (mysz ? 6 : 10) : 12, skos = ciag.uchw ? (mysz ? 1 : 1.5) : 2;
+    if (dx >= prog && dx > skos*dy) ciagStart(e);
+    else if (!mysz && dy >= 10 && dy >= dx) ciag = null;
+    return;
   }
   if (prz && e.pointerId === prz.id){
     if (arkOtw){ prz = null; return; }
     const dx = e.clientX - prz.x, dy = e.clientY - prz.y;
     if (!prz.on){
       if (Math.abs(dx) > 12 && Math.abs(dx) > 1.5*Math.abs(dy)){
-        prz.on = true; if (ciag){ clearTimeout(ciag.timer); ciag = null; } dlugiStop();
+        prz.on = true; dlugiStop();
         M.style.transition = 'none'; try { M.setPointerCapture(prz.id); } catch(e2){}
       } else { if (Math.abs(dy) > 24) prz = null; return; }
     }
@@ -939,12 +1158,17 @@ window.addEventListener('pointermove', e => {
 function koniecGestu(e, anul){
   if (dlugi && e.pointerId === dlugi.id) dlugiStop();
   if (ciag && e.pointerId === ciag.id){
-    const c = ciag; ciag = null; clearTimeout(c.timer);
+    const c = ciag; ciag = null;
+    if (c.bt){ clearInterval(c.bt); c.bt = 0; }
     if (c.on){
-      bezKlik = Date.now(); dymek(null); c.el.classList.remove('ciag'); c.el.style.touchAction = '';
-      const t = zT(c.w), st = c.pole === 'start';
-      if (anul || t === c.stara || !document.contains(c.el)){ if (document.contains(c.el)) c.el.querySelector('b').textContent = c.stara ? fmt(c.stara) : '–:––'; }
-      else akcja([{ pid:c.p.id, zm: st ? { status:'praca', start_t:t } : { status:'praca', koniec_t:t } }], nazw(c.p)+(st ? ': start ' : ': koniec ')+fmt(t), [c.pole]);
+      bezKlik = Date.now(); dymek(null);
+      try { c.el.releasePointerCapture(c.id); } catch(e2){}
+      const st = c.pole === 'start', m = st ? c.s : c.e, t = zT(m), jest = document.contains(c.el);
+      /* zapis tylko wtedy, gdy godzina naprawdę się zmieniła; przerwany gest (np. przeglądarka zaczęła przewijać) niczego nie zapisuje */
+      if (!anul && jest && !zamk && m !== (st ? c.s0 : c.e0)){
+        podpZamknij();
+        akcja([{ pid:c.p.id, zm: st ? { status:'praca', start_t:t } : { status:'praca', koniec_t:t } }], nazw(c.p)+(st ? ': start ' : ': koniec ')+fmt(t), [c.pole]);
+      } else if (jest) odswiez(c.p.id);
     }
   }
   if (prz && e.pointerId === prz.id){
@@ -959,7 +1183,14 @@ function koniecGestu(e, anul){
 }
 window.addEventListener('pointerup', e => koniecGestu(e, false));
 window.addEventListener('pointercancel', e => koniecGestu(e, true));
-/* w trybie przeciągania kafla lista nie może się przewijać (touch-action zmieniony w trakcie dotyku nie wystarcza) */
+/* przechwycenie wskaźnika zerwane w trakcie przesuwania (karta podmieniona pod palcem, okno straciło mysz): koniec bez zapisu, dymek znika od razu.
+   Po zwykłym puszczeniu palca ciag jest już pusty, więc to zdarzenie niczego nie rusza. */
+document.addEventListener('lostpointercapture', e => {
+  /* Na dotyku przeglądarka sama przechwytuje wskaźnik na dotkniętym elemencie (np. na godzinie uchwytu). Gdy ciagStart() przenosi
+     przechwycenie na pasek, to zdarzenie przychodzi od tamtego elementu - to nie jest koniec gestu. Liczy się tylko utrata przez sam pasek. */
+  if (ciag && ciag.on && e.pointerId === ciag.id && (e.target === ciag.el || !document.contains(ciag.el))) koniecGestu(e, true);
+});
+/* w trakcie przesuwania uchwytu lista nie może się przewijać (na iOS samo touch-action: pan-y na pasku nie zawsze wystarcza) */
 document.addEventListener('touchmove', e => { if (ciag && ciag.on && e.cancelable) e.preventDefault(); }, { passive:false });
 document.addEventListener('touchstart', () => {}, { passive:true }); /* iOS: bez tego :active nie działa */
 
@@ -978,6 +1209,8 @@ document.addEventListener('keydown', e => {
   if ($('hd').hidden || e.altKey || e.ctrlKey || e.metaKey) return;
   const el = document.activeElement, pole = el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
   if (pole) return;
+  /* na uchwycie paska strzałki zmieniają godzinę o pół godziny; poza nim - dzień */
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && el && el.matches && el.matches('.pas .t')){ e.preventDefault(); if (!el.disabled) pasKlawisz(el, e.key === 'ArrowRight' ? 1 : -1); return; }
   if (e.key === 'ArrowLeft'){ e.preventDefault(); przesun(-1, false); }
   else if (e.key === 'ArrowRight'){ e.preventDefault(); przesun(1, false); }
 });

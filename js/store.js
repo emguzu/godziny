@@ -28,7 +28,7 @@
      tę samą wartość z <html data-uklad>, zapisaną przez skrypt w <head> index.html (te same warunki co ustalUklad()). */
   const komp = (G.uklad || document.documentElement.dataset.uklad) === 'komp';
   G.lok = Object.assign({ przerwa: 0, krok: 15, grupa: komp ? 'wszyscy' : 'teren', oko: komp, motyw: 'light', baner: false,
-    zmiany: { montaz: ['07:00', '15:00'], malarz: ['07:00', '15:00'], produkcja: ['06:00', '14:00'] } }, LS.get('lok', {}));
+    zmiany: { montaz: ['06:00', '14:00'], malarz: ['06:00', '14:00'], produkcja: ['06:00', '14:00'] } }, LS.get('lok', {}));
   G.zapiszLok = () => LS.set('lok', G.lok);
   /* Kopie danych pobranych z bazy (miesiące, podsumowanie, start). Kolejka niewysłanych zmian zostaje. */
   G.czyscPamiec = function () {
