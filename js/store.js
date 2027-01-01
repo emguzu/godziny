@@ -48,6 +48,11 @@
   let seq = Date.now(), rew = 0;
   G.klucz = (pid, d) => pid + '|' + d;
   G.wlasciciel = () => S.rola === 'wlasciciel';
+  /* Rola 'kontrola': czyta wszystko tak jak właściciel (wszystkie grupy, stawki, kwoty, zaliczki, podsumowanie),
+     ale niczego nie zmienia. G.widziKwoty() = prawo do odczytu kwot; G.wlasciciel() zostaje jedynym prawem do zmian
+     w rozliczeniu, pracownikach, ustawieniach i linkach. Baza i tak odrzuca zapisy kontroli (BRAK_UPRAWNIEN). */
+  G.kontrola = () => S.rola === 'kontrola';
+  G.widziKwoty = () => S.rola === 'wlasciciel' || S.rola === 'kontrola';
   G.prac = id => S.prac.find(p => p.id === id);
 
   /* ---- start ---- */
@@ -84,9 +89,11 @@
   G.mies = mies;
   function nalozKolejke(k) {
     const m = mies(k);
+    /* Kontrola ogląda to, co jest w bazie — bez niewysłanych zmian, które mogły zostać na tym urządzeniu po kimś innym. */
+    if (G.kontrola()) return;
     S.kolejka.forEach(q => { if (q.k.slice(-10, -3) !== k) return; if (q.usun) delete m.wpisy[q.k]; else m.wpisy[q.k] = Object.assign({}, q.w); });
   }
-  function doPamieci(k) { if (!G.demo) { const m = mies(k); LS.set('m.' + k, { wpisy: m.wpisy, zaliczki: G.wlasciciel() ? m.zaliczki : [], zamkniety: m.zamkniety, czas: m.czas }); } }
+  function doPamieci(k) { if (!G.demo) { const m = mies(k); LS.set('m.' + k, { wpisy: m.wpisy, zaliczki: G.widziKwoty() ? m.zaliczki : [], zamkniety: m.zamkniety, czas: m.czas }); } }
   G.wczytajMies = function (k, wymus) {
     const m = mies(k);
     if (m.stan === 'laduje') return m.obietnica;
@@ -122,18 +129,20 @@
     const m = mies(k);
     if (m.stan === 'brak' || (m.stan === 'offline' && Date.now() - m.proba > 15000)) G.wczytajMies(k);
     /* Dane starsze niż minuta odświeżamy w tle, żeby nie pracować na stanie sprzed zmian z innego urządzenia. */
-    else if (m.stan === 'ok' && Date.now() - m.czas > 60000 && navigator.onLine && !wTrakcie && !S.kolejka.some(q => q.k.slice(-10, -3) === k)) G.wczytajMies(k, true);
+    else if (m.stan === 'ok' && Date.now() - m.czas > 60000 && navigator.onLine && !wTrakcie && (G.kontrola() || !S.kolejka.some(q => q.k.slice(-10, -3) === k))) G.wczytajMies(k, true);
     return m;
   };
   G.laduje = m => m.stan === 'laduje' && !m.czas;
   G.wpis = (pid, d) => mies(G.ym(d)).wpisy[G.klucz(pid, d)] || null;
   G.zamkniety = d => mies(G.ym(d)).zamkniety;
-  G.wKolejce = (pid, d) => { const k = G.klucz(pid, d); return S.kolejka.some(q => q.k === k); };
+  /* Kontrola niczego nie wysyła: kolejka, która została na urządzeniu po kimś innym, jej nie dotyczy (zostaje nietknięta). */
+  G.wKolejce = (pid, d) => { if (G.kontrola()) return false; const k = G.klucz(pid, d); return S.kolejka.some(q => q.k === k); };
 
   /* ---- zmiany wpisów (optymistycznie) ---- */
   /* lista: pełne wpisy albo {pracownik_id, dzien, usun:true}. Zwraca listę do cofnięcia. */
   G.zmien = function (lista) {
     const cof = [];
+    if (G.kontrola()) return cof; /* podgląd — bez zmian */
     lista.forEach(e => {
       const k = G.klucz(e.pracownik_id, e.dzien), m = mies(G.ym(e.dzien));
       if (m.zamkniety) return;
@@ -190,7 +199,7 @@
 
   G.wyslij = async function () {
     clearTimeout(zegar);
-    if (wTrakcie || !G.token) return;
+    if (wTrakcie || !G.token || G.kontrola()) return;
     if (!S.kolejka.length) { if (S.zapis.stan !== 'ok') ustawZapis('ok'); return; }
     wTrakcie = true; ustawZapis('zapis');
     const paczka = S.kolejka.slice(0, 200);
@@ -233,6 +242,7 @@
 
   /* ---- operacje właściciela (bez kolejki, wymagają sieci) ---- */
   G.wykonaj = async function (nazwa, args, komunikat) {
+    if (G.kontrola()) { G.toast('Ten link służy tylko do podglądu'); return null; }
     try { return await G.rpc(nazwa, args); } catch (e) {
       if (e.kod === 'BRAK_DOSTEPU') G.brakDostepu('zly');
       else G.toast(e.siec ? 'Brak internetu. Spróbuj ponownie, gdy wróci sieć.' : (komunikat || 'Nie udało się zapisać') + ' (' + (G.KODY[e.kod] || e.kod) + ')');
@@ -241,7 +251,7 @@
   };
   G.KODY = { BRAK_UPRAWNIEN: 'brak uprawnień', MIESIAC_ZAMKNIETY: 'miesiąc zamknięty', BLEDNE_DANE: 'błędne dane', OSTATNI_WLASCICIEL: 'to ostatni dostęp właściciela', BRAK_PRACOWNIKA: 'nie ma takiej osoby', ZA_DUZO_WPISOW: 'za dużo wpisów naraz' };
   G.wczytajPods = async function () {
-    if (!G.wlasciciel()) return;
+    if (!G.widziKwoty()) return;
     try { const j = await G.rpc('godz_podsumowanie', { p_ile: 12 }); S.pods = { miesiace: j.miesiace || [], czas: Date.now() }; if (!G.demo) LS.set('pods', S.pods); }
     catch (e) { if (!S.pods && !G.demo) S.pods = LS.get('pods', null); }
     G.odswiez();
@@ -249,7 +259,7 @@
 
   /* ---- listy pomocnicze ---- */
   G.widoczni = function (ma) {
-    const gr = G.wlasciciel() ? G.lok.grupa : 'wszyscy';
+    const gr = G.widziKwoty() ? G.lok.grupa : 'wszyscy';
     return S.prac.filter(p => (p.aktywny || (ma && ma(p))) && (gr === 'wszyscy' || (gr === 'teren' ? p.grupa !== 'produkcja' : p.grupa === 'produkcja')));
   };
   G.wpisyMies = k => Object.values(mies(k).wpisy);

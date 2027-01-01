@@ -5,6 +5,8 @@
   const st = () => G.stan;
   const ymk = () => G.ymZ(st().rok, st().mies);
   let rz = [], dni = [], schowek = null, chceFokus = false, przewin = null;
+  /* Bez edycji: miesiąc zamknięty albo rola kontrola (podgląd). */
+  const bezEdycji = () => G.mies(ymk()).zamkniety || G.kontrola();
 
   G.naglMies = function (dodatek) {
     const s = st(), t = new Date(), biez = s.rok === t.getFullYear() && s.mies === t.getMonth() + 1, zam = G.mies(ymk()).zamkniety;
@@ -68,7 +70,7 @@
     if (z.length > 1) z.forEach(k => { const e = komEl(k); if (e) e.classList.add('zak'); });
     const f = komEl(s.kom), inf = document.getElementById('sinfo');
     if (f) { f.classList.add('fok'); f.tabIndex = 0; } else { const p = root.querySelector('td.c'); if (p) p.tabIndex = 0; }
-    if (inf) inf.innerHTML = s.kom && f ? infoKom(s.kom.pid, s.kom.d) + (z.length > 1 ? ' · zaznaczono ' + z.length + ' komórek' : '') : 'Strzałki — ruch · Enter — edycja (np. 8, 7-15, u) · Delete — wyczyść · Ctrl+Z — cofnij';
+    if (inf) inf.innerHTML = s.kom && f ? infoKom(s.kom.pid, s.kom.d) + (z.length > 1 ? ' · zaznaczono ' + z.length + ' komórek' : '') : G.kontrola() ? 'Kliknij komórkę, aby zobaczyć szczegóły dnia · dwuklik — pełny wpis' : 'Strzałki — ruch · Enter — edycja (np. 8, 7-15, u) · Delete — wyczyść · Ctrl+Z — cofnij';
   }
   function fokus(pid, d, rozszerz) {
     const s = st();
@@ -90,7 +92,7 @@
   }
   function edytuj(pocz) {
     const s = st(), el = komEl(s.kom);
-    if (!el || G.mies(ymk()).zamkniety || el.querySelector('input')) return;
+    if (!el || bezEdycji() || el.querySelector('input')) return;
     const inp = document.createElement('input');
     inp.className = 'c-in'; inp.setAttribute('aria-label', 'Wpis: ' + el.getAttribute('aria-label')); inp.autocomplete = 'off';
     inp.value = pocz != null ? pocz : tekstWpisu(G.wpis(s.kom.pid, s.kom.d));
@@ -120,7 +122,7 @@
   }
 
   function siatka(m) {
-    const s = st(), k = ymk(), dz = G.dzis(), wl = G.wlasciciel(), zam = m.zamkniety;
+    const s = st(), k = ymk(), dz = G.dzis(), wl = G.widziKwoty(), zam = bezEdycji();
     const ma = new Set(Object.keys(m.wpisy).map(x => x.slice(0, -11)));
     const os = G.widoczni(p => ma.has(p.id));
     dni = G.listaDni(s.rok, s.mies); rz = os.map(p => p.id);
@@ -154,7 +156,7 @@
     const sm = G.sumuj(wiersze);
     h += '<tfoot><tr class="s-sum s-stopka" role="row"><th class="s-n">Razem dzień</th>' + dni.map(d => '<td class="' + (wolne[d] ? 'wk' : '') + '">' + (sumaDnia[d] ? G.fmtH(Math.round(sumaDnia[d] * 10) / 10) : '') + '</td>').join('') +
       sumy({ podst: sm.podst, rob: sm.nadg_rob, week: sm.nadg_week, razem: G.r2(sm.podst + sm.nadg_rob + sm.nadg_week), wyn: sm.wynagrodzenie }) + '</tr></tfoot></table></div>';
-    return h + (G.komp ? '<p class="s-info" id="sinfo"></p>' : '<p class="s-info">Stuknij komórkę, aby wpisać godziny. Stuknij nazwisko, aby zobaczyć cały miesiąc osoby.</p>') +
+    return h + (G.komp ? '<p class="s-info" id="sinfo"></p>' : '<p class="s-info">Stuknij komórkę, aby ' + (G.kontrola() ? 'zobaczyć wpis' : 'wpisać godziny') + '. Stuknij nazwisko, aby zobaczyć cały miesiąc osoby.</p>') +
       '<p class="legenda"><span><i class="l-brak"></i> brak wpisu w dniu roboczym</span><span><i class="l-wk"></i> weekend i święta</span><span><em>+2</em> nadgodziny</span>' + G.STATUSY.slice(1).map(x => '<span><b class="s st-' + x + '">' + G.ST_L[x] + '</b> ' + G.ST_N[x].toLowerCase() + '</span>').join('') + '</p>';
   }
 
@@ -214,7 +216,7 @@
     },
     klawisz(e) {
       if (!G.komp || !e.target.closest || !e.target.closest('.siatka') || e.target.tagName === 'INPUT') return;
-      const s = st(), zam = G.mies(ymk()).zamkniety, ctrl = e.ctrlKey || e.metaKey;
+      const s = st(), zam = bezEdycji(), ctrl = e.ctrlKey || e.metaKey;
       if (e.target.tagName !== 'TD') return;
       if (!s.kom) s.kom = { pid: e.target.dataset.pid, d: e.target.dataset.d };
       const strz = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];

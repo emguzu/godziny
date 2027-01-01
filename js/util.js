@@ -120,7 +120,9 @@
   G.razemH = w => w ? r2((+w.godz_podst || 0) + (+w.godz_nadg || 0)) : 0;
 
   /* Wynagrodzenie z godzin: podstawowe × stawka, nadgodziny robocze i weekendowe × stawka × mnożnik. */
-  G.wynagr = (podst, rob, week, stawka, ust) => r2(podst * stawka + rob * stawka * ust.mnoznik_nadg + week * stawka * ust.mnoznik_weekend);
+  /* + 1e-9: suma, która w bazie wypada dokładnie na pół grosza (np. 328,335), w ułamkach binarnych bywa odrobinę mniejsza
+     i zaokrągliłaby się w dół — inaczej niż round() w bazie. Składniki mają najwyżej 6 miejsc po przecinku, więc poprawka jest bezpieczna. */
+  G.wynagr = (podst, rob, week, stawka, ust) => r2(podst * stawka + rob * stawka * ust.mnoznik_nadg + week * stawka * ust.mnoznik_weekend + 1e-9);
   /* Rozliczenie listy osób z wpisów miesiąca. Zwraca wiersze + sumy grup. */
   G.rozlicz = function (prac, wpisy, zaliczki, ust) {
     const mapa = {};
@@ -180,6 +182,85 @@
     });
     if (dzisBrak) o.dni++;
     o.wyn = r2(o.wyn); o.dod = r2(o.dod);
+    return o;
+  };
+  /* „Skąd ta kwota": rozliczenie jednej osoby policzone od nowa, dzień po dniu — celowo bez G.licz, G.rozlicz i G.wynagr,
+     żeby dało się nim sprawdzić tamte wyniki i sumy z bazy. Reguły jak w cloud/schema.sql (godz_zapisz_wpisy,
+     godz__licz_miesiac): dzień z godziną startu i końca = koniec − start − przerwa (koniec < start: +24 h), pon.–pt. do normy
+     to godziny podstawowe, reszta nadgodziny robocze; sobota i niedziela w całości nadgodziny weekendowe; święto w dniu
+     powszednim liczy się jak zwykły dzień. Wpis bez kompletu godzin (ręczny) = wartości zapisane w bazie.
+     Wynagrodzenie = podst × stawka + nadg. robocze × stawka × mnożnik + weekend × stawka × mnożnik weekendowy.
+     Liczone na liczbach całkowitych (godziny w setnych, stawka w groszach, mnożniki w setnych), więc bez błędów ułamków.
+     Zwraca: dni[] { d, dt, wk, sw, w, typ: brak|status|czas|trwa|reczny|pusty, podst, rob, week, rozni, flagi[] },
+     sumy z dni (podst, rob, week, razem), zapis = sumy godzin zapisanych w bazie (to sumuje serwer), skl[] = składniki
+     rachunku { n, h, mn, kw }, wyn (null bez stawki), zaliczki[] rosnąco wg daty, zal, doWyp.
+     Flagi dnia: weekend, swieto, brak (dzień roboczy przed dz bez wpisu, osoba aktywna), reczny, nocna, trwa (brak startu
+     lub końca), rozni (godziny zapisane w bazie są inne niż wynik z godzin start–koniec). */
+  G.skadKwota = function (p, wpisy, zaliczki, ust, rok, mies, dz) {
+    const C = n => Math.round((+n || 0) * 100);
+    const normaC = C(ust.norma_dzienna), mnC = C(ust.mnoznik_nadg), mwC = C(ust.mnoznik_weekend);
+    const pre = G.ymZ(rok, mies), mapa = {};
+    (wpisy || []).forEach(w => { if (w && w.pracownik_id === p.id && String(w.dzien).slice(0, 7) === pre) mapa[String(w.dzien).slice(0, 10)] = w; });
+    const s = { podst: 0, rob: 0, week: 0 }, z = { podst: 0, rob: 0, week: 0 };
+    const dni = G.listaDni(rok, mies).map(d => {
+      const dt = G.data(d).getDay(), wk = dt === 0 || dt === 6, sw = G.swieto(d), w = mapa[d] || null;
+      const o = { d: d, dt: dt, wk: wk, sw: sw, w: w, typ: 'brak', podst: 0, rob: 0, week: 0, rozni: false, flagi: [] };
+      if (wk) o.flagi.push('weekend');
+      if (sw) o.flagi.push('swieto');
+      if (!w) { if (!wk && !sw && d < dz && p.aktywny) o.flagi.push('brak'); return o; }
+      const zp = C(w.godz_podst), zn = C(w.godz_nadg);
+      let pC = 0, nC = 0;
+      if (w.status !== 'praca') o.typ = 'status';
+      else if (w.start_t && w.koniec_t) {
+        o.typ = 'czas';
+        let t = G.min(w.koniec_t) - G.min(w.start_t);
+        if (t < 0) { t += 1440; o.flagi.push('nocna'); }
+        const hC = Math.round(Math.max(t - (+w.przerwa_min || 0), 0) * 100 / 60);
+        if (wk) nC = hC; else { pC = Math.min(hC, normaC); nC = hC - pC; }
+      } else {
+        /* Bez kompletu godzin baza przyjmuje wartości podane ręcznie (zwykle 0, gdy jest sam start albo sam znacznik „praca"). */
+        o.typ = w.start_t || w.koniec_t ? 'trwa' : zp + zn > 0 ? 'reczny' : 'pusty';
+        if (o.typ !== 'pusty') o.flagi.push(o.typ);
+        pC = zp; nC = zn;
+      }
+      if (pC !== zp || nC !== zn) { o.rozni = true; o.flagi.push('rozni'); }
+      o.podst = pC / 100; o[wk ? 'week' : 'rob'] = nC / 100;
+      s.podst += pC; s[wk ? 'week' : 'rob'] += nC;
+      z.podst += zp; z[wk ? 'week' : 'rob'] += zn;
+      return o;
+    });
+    const o = { p: p, dni: dni, podst: s.podst / 100, rob: s.rob / 100, week: s.week / 100, razem: (s.podst + s.rob + s.week) / 100,
+      zapis: { podst: z.podst / 100, rob: z.rob / 100, week: z.week / 100 },
+      norma: normaC / 100, mnNadg: mnC / 100, mnWeek: mwC / 100, stawka: null, skl: [], wyn: null, doWyp: null };
+    const pid = p.id;
+    o.zaliczki = (zaliczki || []).filter(x => x.pracownik_id === pid && String(x.dzien).slice(0, 7) === pre).slice().sort((a, b) => String(a.dzien).localeCompare(String(b.dzien)));
+    const zalG = o.zaliczki.reduce((a, x) => a + C(x.kwota), 0);
+    o.zal = zalG / 100;
+    if (p.stawka != null && p.stawka !== '') {
+      const stG = C(p.stawka);
+      /* godziny/100 × stawka/100 zł × mnożnik/100 = licznik / 1 000 000 zł = licznik / 10 000 groszy */
+      const skl = (n, hC, mC) => { const licznik = hC * stG * mC; return { n: n, h: hC / 100, mn: mC / 100, licznik: licznik, kw: Math.round(licznik / 10000) / 100 }; };
+      o.stawka = stG / 100;
+      o.skl = [skl('podst', s.podst, 100), skl('rob', s.rob, mnC), skl('week', s.week, mwC)];
+      const wynG = Math.round(o.skl.reduce((a, x) => a + x.licznik, 0) / 10000);
+      o.wyn = wynG / 100; o.doWyp = (wynG - zalG) / 100;
+    }
+    return o;
+  };
+  /* Suma niezależnych rozliczeń wielu osób (G.skadKwota) — do porównania z podsumowaniem miesiąca z bazy. */
+  G.skadSuma = function (lista) {
+    const s = { podst: 0, nadg_rob: 0, nadg_week: 0, wynagrodzenie: 0, zaliczki: 0 }, C = n => Math.round((+n || 0) * 100);
+    lista.forEach(x => { s.podst += C(x.podst); s.nadg_rob += C(x.rob); s.nadg_week += C(x.week); s.wynagrodzenie += C(x.wyn); s.zaliczki += C(x.zal); });
+    Object.keys(s).forEach(k => { s[k] /= 100; });
+    return s;
+  };
+  /* Porównanie dwóch zestawów sum { podst, nadg_rob, nadg_week, wynagrodzenie, zaliczki }: różnice a − b w godzinach i złotych. */
+  G.skadPorownaj = function (a, b) {
+    const C = n => Math.round((+n || 0) * 100), r = k => (C(a[k]) - C(b[k])) / 100;
+    const o = { podst: r('podst'), rob: r('nadg_rob'), week: r('nadg_week'), zl: r('wynagrodzenie'), zal: r('zaliczki') };
+    o.h = Math.round((o.podst + o.rob + o.week) * 100) / 100;
+    o.hOk = !o.podst && !o.rob && !o.week; o.zlOk = !o.zl; o.zalOk = !o.zal;
+    o.ok = o.hOk && o.zlOk && o.zalOk;
     return o;
   };
   G.sortPrac = a => a.sort((x, y) => (G.GRUPY.indexOf(x.grupa) - G.GRUPY.indexOf(y.grupa)) || ((x.kolejnosc || 0) - (y.kolejnosc || 0)) || G.nazwa(x).localeCompare(G.nazwa(y), 'pl'));

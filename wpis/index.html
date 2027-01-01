@@ -189,6 +189,9 @@ main{padding:6px max(12px,env(safe-area-inset-right)) calc(env(safe-area-inset-b
 .brama input{width:100%;height:56px;border-radius:var(--r-m);border:var(--bw) solid var(--line);background:var(--sur);color:var(--fg);padding:0 14px;font:inherit;margin:0 0 8px}
 .brama input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .brama button{width:100%;height:56px;border-radius:var(--r-m);background:var(--acc);color:var(--acc-ink);font-weight:600}
+.brama a.przej{display:flex;align-items:center;justify-content:center;width:100%;height:56px;margin:20px 0 8px;border-radius:var(--r-m);background:var(--acc);color:var(--acc-ink);font-weight:600;text-decoration:none}
+.brama a.przej:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.brama button.cichy{background:none;color:var(--fg2);border:var(--bw) solid var(--line)}
 
 /* ---- szeroki ekran: iPad 2 kolumny, komputer 3 ---- */
 @media (min-width:700px){
@@ -384,7 +387,7 @@ function demoRpc(nazwa, a){
   return new Promise((ok, zle) => setTimeout(() => {
     try {
       if (!demo.os) demoDane();
-      if (nazwa === 'godz_start') return ok({ rola: DEMO === 'kierownik' ? 'kierownik' : 'wlasciciel', pracownicy: demo.os.map(p => Object.assign({}, p)) });
+      if (nazwa === 'godz_start') return ok({ rola: DEMO === 'kierownik' ? 'kierownik' : DEMO === 'kontrola' ? 'kontrola' : 'wlasciciel', pracownicy: demo.os.map(p => Object.assign({}, p)) });
       if (nazwa === 'godz_miesiac'){ const pre = a.p_rok+'-'+String(a.p_miesiac).padStart(2,'0'); return ok({ zamkniety:false, wpisy: demo.wp.filter(w => w.dzien.slice(0,7) === pre).map(w => Object.assign({}, w)) }); }
       if (nazwa === 'godz_zapisz_wpisy'){
         if (BLAD && ++demo.n % 3 === 0) throw new Error('BLEDNE_DANE');
@@ -446,6 +449,18 @@ function brama(kom){
     if (t && /^\S{8,200}$/.test(t)){ token = t; start(); } else $('lk').focus();
   };
 }
+/* Rola „kontrola" tylko ogląda: tu niczego się nie wpisuje, więc zamiast listy jest komunikat i przejście do głównej aplikacji.
+   Bez wczytywania miesiąca, bez automatu i bez wysyłania kolejki. */
+function tylkoPodglad(){
+  laduje = false; startuje = false;
+  /* lista osób zapamiętana wcześniej dla tego samego linku nie może posłużyć do wpisywania przy starcie bez zasięgu */
+  if (!DEMO) LS.set('osoby', { t: token, o: [], r: 'kontrola' });
+  $('hd').hidden = true; $('dol').hidden = true; $('ban').innerHTML = ''; toastOff(); zamknij();
+  M.innerHTML = '<div class="brama"><h1>Wpis godzin</h1><p>Ten link służy tylko do podglądu.</p>'+
+    '<a class="przej" href="../'+(DEMO ? '?demo=kontrola' : '#k='+encodeURIComponent(token))+'">Przejdź do podglądu</a>'+
+    '<button type="button" class="cichy" id="il">Mam inny link</button></div>';
+  $('il').onclick = () => { rola = null; brama(); };
+}
 let startuje = false;
 async function start(){
   if (startuje) return;
@@ -453,14 +468,14 @@ async function start(){
   try {
     const j = await rpc('godz_start');
     rola = j.rola; if (!DEMO) LS.set('token', token);
-    osoby = (j.pracownicy||[]).filter(p => p.aktywny !== false && (rola === 'kierownik' || p.grupa !== 'produkcja'))
-      .sort((a,b) => (gk(a.grupa)-gk(b.grupa)) || (a.kolejnosc-b.kolejnosc) || String(a.nazwisko).localeCompare(String(b.nazwisko),'pl'));
+    if (rola === 'kontrola') return tylkoPodglad();
+    osoby = ulozOsoby(j.pracownicy);
     LS.set('osoby', { t: token, o: osoby, r: rola });
-    osobyZBazy = true;
+    osobyZBazy = true; osobyCzas = Date.now();
   } catch(e){
     /* lista osób z pamięci podręcznej wystarcza do pracy bez zasięgu, ale automat na niej nie działa */
     const c = LS.get('osoby', null);
-    if (e.siec && c && c.t === token){ osoby = c.o; rola = c.r; osobyZBazy = false; }
+    if (e.siec && c && c.t === token && c.r !== 'kontrola'){ osoby = c.o; rola = c.r; osobyZBazy = false; }
     else { laduje = false; startuje = false; return brama(e.siec ? 'Brak połączenia. Spróbuj ponownie.' : 'Ten link nie działa. Poproś o nowy.'); }
   }
   startuje = false;
@@ -469,6 +484,39 @@ async function start(){
   await wczytaj(); wyslij();
 }
 function gk(g){ return g in GRK ? GRK[g] : 3; }
+/* Lista do wpisywania: tylko osoby, które pracują (aktywny), w kolejności grup. Kierownik widzi Produkcję, pozostali teren. */
+function ulozOsoby(l){
+  return (l||[]).filter(p => p.aktywny !== false && (rola === 'kierownik' || p.grupa !== 'produkcja'))
+    .sort((a,b) => (gk(a.grupa)-gk(b.grupa)) || (a.kolejnosc-b.kolejnosc) || String(a.nazwisko).localeCompare(String(b.nazwisko),'pl'));
+}
+/* ---- lista osób odświeża się nie tylko przy starcie ----
+   Aplikacja z ikony potrafi działać tygodniami bez ponownego startu. Żeby nowa osoba pojawiła się sama, a wyłączona znikła,
+   lista jest pobierana ponownie przy powrocie do aplikacji i przy zmianie dnia - nie częściej niż co OSOBY_CO.
+   Zwraca true, gdy lista się zmieniła (wywołujący rysuje ekran od nowa). */
+const OSOBY_CO = 3 * 60 * 1000;
+let osobyCzas = 0, osobyTrwa = false;
+const podpisOsob = l => l.map(p => [p.id, p.nazwisko, p.imie || '', p.grupa].join('|')).join('\n');
+async function odswiezOsoby(){
+  if (osobyTrwa || startuje || !token || !rola || rola === 'kontrola' || !osobyZBazy || $('hd').hidden || Date.now() - osobyCzas < OSOBY_CO) return false;
+  osobyTrwa = true; osobyCzas = Date.now();
+  const t = token;
+  try {
+    const j = await rpc('godz_start');
+    if (t !== token || $('hd').hidden) return false;
+    if (j.rola === 'kontrola'){ rola = j.rola; tylkoPodglad(); return false; }
+    /* otwarty arkusz albo przeciągany kafel: listy nie podmieniamy pod palcem, spróbujemy przy następnej okazji */
+    if (arkOtw || (ciag && ciag.on)){ osobyCzas = 0; return false; }
+    rola = j.rola;
+    const nowe = ulozOsoby(j.pracownicy);
+    if (podpisOsob(nowe) === podpisOsob(osoby)) return false;
+    osoby = nowe; LS.set('osoby', { t: token, o: osoby, r: rola });
+    return true;
+  } catch(e){
+    if (!e.siec && brakDost(e.message)){ brama('Ten link nie działa. Poproś o nowy.'); return false; }
+    osobyCzas = Date.now() - OSOBY_CO + 30000; /* nie udało się: ponów najwcześniej za pół minuty */
+    return false;
+  } finally { osobyTrwa = false; }
+}
 function baner(){
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const stand = window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode:standalone)').matches);
@@ -636,6 +684,7 @@ function akcja(lista, tekst, pola){
   });
 }
 async function wyslij(){
+  if (rola === 'kontrola') return; /* podgląd: nic nie wysyłamy */
   if (wysylam || !kolejka.length){ pig(); return; }
   wysylam = true; bezSieci = false; pig();
   try {
@@ -800,6 +849,8 @@ function idz(nowy, kier){
   if (zm || !mies[d.getFullYear()+'-'+(d.getMonth()+1)] || autoLista(stanAuto()).length) wczytaj(); else rysuj();
   if (kier && !RM && M.animate) M.animate([{ transform:'translateX('+(kier*24)+'px)', opacity:0 }, { transform:'none', opacity:1 }], { duration:160, easing:'cubic-bezier(.23,1,.32,1)' });
   window.scrollTo(0, 0);
+  /* przy zmianie dnia (nie częściej niż co kilka minut) sprawdź, czy doszła albo odeszła jakaś osoba */
+  odswiezOsoby().then(zm => { if (zm && !$('hd').hidden) wczytaj(); });
 }
 function przesun(n, anim){ const d = new Date(dzien+'T12:00:00'); d.setDate(d.getDate()+n); idz(iso(d), anim ? n : 0); }
 function doDzis(){ const dz = dzisIso(); if (dzien !== dz) idz(dz, dz > dzien ? 1 : -1); }
@@ -935,7 +986,16 @@ document.addEventListener('visibilitychange', () => {
   if ($('toast').classList.contains('on')) toastBieg();
   if (token && rola && !$('hd').hidden){
     /* start bez zasięgu szedł z pamięci podręcznej - po powrocie spróbuj pobrać listę osób z bazy (dopiero wtedy ruszy automat) */
-    if (!osobyZBazy) start(); else if (!ponow() && !(ciag && ciag.on)) wczytaj();
+    if (!osobyZBazy) start();
+    else {
+      /* najpierw świeża lista osób (najwyżej 4 s czekania), potem wpisy: automat nie wpisze dniówki komuś, kto już nie pracuje */
+      let poszlo = false;
+      const dalej = () => { poszlo = true; if (token && rola && !$('hd').hidden && !ponow() && !(ciag && ciag.on)) wczytaj(); };
+      const lista = odswiezOsoby();
+      Promise.race([lista, new Promise(ok => setTimeout(ok, 4000))]).then(dalej, dalej);
+      /* lista przyszła po czasie i jest inna: ekran rysujemy jeszcze raz */
+      lista.then(zm => { if (zm && poszlo && !$('hd').hidden) wczytaj(); });
+    }
   }
 });
 

@@ -67,7 +67,7 @@
   /* typ: start | koniec | zmiana | status | wyczysc */
   G.zbiorczo = async function (typ, wart) {
     const d = st().dzien, ids = Array.from(st().zazn).filter(id => G.prac(id));
-    if (!ids.length || G.zamkniety(d)) return;
+    if (!ids.length || G.zamkniety(d) || G.kontrola()) return;
     const konf = ids.filter(id => {
       const w = G.wpis(id, d);
       if (!w || typ === 'wyczysc') return false;
@@ -198,14 +198,15 @@
 
   const D = G.widoki.dzien = {
     render() {
-      const s = st(), d = s.dzien, m = G.potrzebny(G.ym(d)), zam = m.zamkniety, dz = G.dzis(), sw = G.swieto(d);
+      /* ro = bez edycji: miesiąc zamknięty albo rola kontrola (podgląd). Baner „miesiąc zamknięty" zależy tylko od m.zamkniety. */
+      const s = st(), d = s.dzien, m = G.potrzebny(G.ym(d)), zam = m.zamkniety || G.kontrola(), dz = G.dzis(), sw = G.swieto(d);
       const wsz = osoby(), wpisani = wsz.filter(p => G.wpis(p.id, d)), sumaH = wsz.reduce((a, p) => a + G.razemH(G.wpis(p.id, d)), 0);
       const gotowe = !G.laduje(m) && !(m.stan === 'offline' && !m.czas);
       /* Poranny start jednym stuknięciem: dziś, dzień roboczy (nie weekend i nie święto), miesiąc otwarty i nikt w tej grupie nie ma wpisu —
          zaznaczamy całą grupę, więc pasek z „START" jest od razu pod kciukiem. Raz na dzień i grupę (flaga w G.stan),
          żeby odznaczenie nieobecnych nie było nadpisywane przy kolejnym rysowaniu. */
       if (gotowe && !zam && d === dz && G.roboczy(d) && wsz.length && !wpisani.length && !s.filtr) {
-        const kl = d + '|' + (G.wlasciciel() ? G.lok.grupa : 'produkcja');
+        const kl = d + '|' + (G.widziKwoty() ? G.lok.grupa : 'produkcja');
         if (!s.autoZazn) s.autoZazn = new Set();
         if (!s.autoZazn.has(kl)) { s.autoZazn.add(kl); wsz.forEach(p => s.zazn.add(p.id)); }
       }
@@ -218,8 +219,8 @@
         (d !== dz ? '<button type="button" class="b b-dr" data-a="dzis">Dziś</button>' : '') + '<span class="rozp"></span>' +
         (G.wlasciciel() ? '' : '<button type="button" class="b b-ik" data-a="motywPrz" aria-label="Przełącz motyw na ' + (ciemny ? 'jasny' : 'ciemny') + '">' + G.ik(ciemny ? 'slonce' : 'ksiezyc') + '</button>') + G.pigulka() + '</div>' +
         (sw || (gotowe && wsz.length) ? '<p class="nagl-l">' + (sw ? '<b class="nagl-sw">' + esc(sw) + '</b>' + (gotowe && wsz.length ? ' · ' : '') : '') + (gotowe && wsz.length ? wpisani.length + '/' + wsz.length + ' wpisanych · ' + G.fmtHh(sumaH) : '') + '</p>' : '') + '</header>';
-      if (d !== dz) h += '<button type="button" class="pas pas-syg pas-b" data-a="dzis">Edytujesz: ' + G.fmtDK(d) + ' · Wróć do dziś</button>';
-      h += G.paskiStanu(zam ? G.fmtMies(+d.slice(0, 4), +d.slice(5, 7)) : null, m) + G.segGrup();
+      if (d !== dz) h += '<button type="button" class="pas pas-syg pas-b" data-a="dzis">' + (G.kontrola() ? 'Oglądasz: ' : 'Edytujesz: ') + G.fmtDK(d) + ' · Wróć do dziś</button>';
+      h += G.paskiStanu(m.zamkniety ? G.fmtMies(+d.slice(0, 4), +d.slice(5, 7)) : null, m) + G.segGrup();
       if (G.laduje(m)) return h + G.szkielet(7);
       if (!wsz.length) return h + '<div class="pusto"><p>' + (S.prac.length ? 'Brak osób w tej grupie' : 'Nie ma jeszcze pracowników') + '</p>' + (G.wlasciciel() && !S.prac.length ? '<button type="button" class="b b-64 b-gl" data-a="idz" data-v="prac">Dodaj pierwszą osobę</button>' : '') + '</div>';
       const bezWpisu = wsz.some(p => !G.wpis(p.id, d)), wszZazn = lista.length > 0 && lista.every(p => s.zazn.has(p.id));
@@ -246,7 +247,7 @@
     },
     pasek() {
       const s = st(), n = s.zazn.size;
-      if (!n || G.zamkniety(s.dzien)) return '';
+      if (!n || G.zamkniety(s.dzien) || G.kontrola()) return '';
       const ps = podpowiedz('start'), pk = podpowiedz('koniec'), dla = ' dla ' + n + ' ' + G.odm(n, 'osoby', 'osób', 'osób');
       return '<div class="pa" role="toolbar" aria-label="Akcje dla zaznaczonych"><p>Zaznaczono ' + n + '</p><div class="pa-p">' +
         '<button type="button" class="b b-gl pa-b" data-a="zbStart" data-v="' + ps + '" aria-label="Ustaw start ' + G.fmtT(ps) + dla + '"><small>Start</small><b>' + G.fmtT(ps) + '</b></button>' +
@@ -284,7 +285,7 @@
       if (!tr) return;
       const pid = tr.dataset.pid, d = st().dzien, s = st();
       if (el.classList.contains('pw')) { if (el.checked) s.zazn.add(pid); else s.zazn.delete(pid); G.render(); return; }
-      const p = el.dataset.p; if (!p) return;
+      const p = el.dataset.p; if (!p || G.kontrola()) return; /* podgląd: pola są wyłączone, a gdyby nie były — i tak nic nie zmieniamy */
       const w = G.wpis(pid, d), v = el.value.trim();
       const b = w ? Object.assign({}, w) : { pracownik_id: pid, dzien: d, status: 'praca', przerwa_min: G.lok.przerwa, uwagi: '' };
       el.classList.remove('zle'); el.removeAttribute('aria-invalid');
@@ -318,7 +319,7 @@
       const tr = el.closest('tr[data-pid]'); if (!tr) return;
       if (el.classList.contains('pw') && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const stt = { p: 'praca', u: 'urlop', c: 'chorobowe', o: 'opieka', n: 'nieobecny', w: 'wolne' }[e.key.toLowerCase()];
-        if (stt && !G.zamkniety(st().dzien)) { e.preventDefault(); const w = G.wpis(tr.dataset.pid, st().dzien); const c = G.zmien([stt === 'praca' && w && w.status === 'praca' ? w : { pracownik_id: tr.dataset.pid, dzien: st().dzien, status: stt, uwagi: w ? w.uwagi : '' }]); G.toast(G.nazwa(G.prac(tr.dataset.pid)) + ': ' + G.ST_N[stt].toLowerCase(), () => G.cofnij(c)); }
+        if (stt && !G.zamkniety(st().dzien) && !G.kontrola()) { e.preventDefault(); const w = G.wpis(tr.dataset.pid, st().dzien); const c = G.zmien([stt === 'praca' && w && w.status === 'praca' ? w : { pracownik_id: tr.dataset.pid, dzien: st().dzien, status: stt, uwagi: w ? w.uwagi : '' }]); G.toast(G.nazwa(G.prac(tr.dataset.pid)) + ': ' + G.ST_N[stt].toLowerCase(), () => G.cofnij(c)); }
         return;
       }
       if (!el.dataset.p || el.tagName !== 'INPUT') return;
@@ -369,6 +370,24 @@
     });
   }
 
+  /* Wpis jednej osoby tylko do czytania (rola kontrola): te same dane co w arkuszu edycji, bez żadnych kontrolek. */
+  function podgladWpisu(pid, d) {
+    const w = G.wpis(pid, d), wk = G.weekend(d), sw = G.swieto(d);
+    const wr = (a, b) => '<div class="dl-w"><dt>' + a + '</dt><dd>' + b + '</dd></div>';
+    let h = '<dl class="dl">' + wr('Dzień', G.fmtDP(d) + (sw ? ' · ' + esc(sw) : ''));
+    if (!w) return h + wr('Wpis', 'brak wpisu') + '</dl>';
+    h += wr('Status', G.plakietka(w.status) + ' ' + G.ST_N[w.status]);
+    if (w.status === 'praca') {
+      if (w.start_t || w.koniec_t) h += wr('Godziny', (w.start_t ? G.fmtT(w.start_t) : '…') + '–' + (w.koniec_t ? G.fmtT(w.koniec_t) : '…') + (G.nocna(w) ? ' <span class="pl-d">+1 d</span>' : '')) + wr('Przerwa', (w.przerwa_min || 0) + ' min');
+      else if (G.reczny(w)) h += wr('Sposób wpisu', 'ręcznie, bez godzin od–do');
+      h += wk ? wr('Nadgodziny weekendowe', '<em>' + G.fmtHh(w.godz_nadg) + '</em>') + (w.godz_podst ? wr('Godziny podstawowe', G.fmtHh(w.godz_podst)) : '')
+        : wr('Godziny podstawowe', G.fmtHh(w.godz_podst)) + wr('Nadgodziny', w.godz_nadg ? '<em>' + G.fmtHh(w.godz_nadg) + '</em>' : G.fmtHh(0));
+    }
+    if (w.uwagi) h += wr('Notatka', esc(w.uwagi));
+    if (w.zmienil) h += wr('Ostatnia zmiana', esc(w.zmienil) + (w.updated_at ? ' · ' + G.fmtKiedy(w.updated_at) : ''));
+    return h + '</dl>' + G.pasekZmiany(w);
+  }
+
   /* ---- arkusz osoby (wpis pojedynczy) ---- */
   G.arkuszOsoby = function (pid, d) {
     const p = G.prac(pid); if (!p) return;
@@ -379,6 +398,7 @@
     return G.arkusz({
       tytul: () => esc(G.nazwa(p)) + '<small>' + G.fmtDK(d) + '</small>', klasa: 'ark-os',
       tresc() {
+        if (G.kontrola()) return podgladWpisu(pid, d);
         const w = G.wpis(pid, d), zam = G.zamkniety(d), wk = G.weekend(d), dis = zam ? ' disabled' : '';
         let h = (zam ? '<p class="notka">' + G.ik('klodka') + ' Miesiąc zamknięty — podgląd</p>' : '') + '<div class="kafle-st">' + G.STATUSY.map(x => '<button type="button" class="kaf-st st-' + x + '" data-a="st" data-v="' + x + '" aria-pressed="' + (!!w && w.status === x) + '"' + dis + '>' + G.plakietka(x) + '<span>' + G.ST_N[x] + '</span></button>').join('') + '</div>';
         if (!w || w.status === 'praca') {

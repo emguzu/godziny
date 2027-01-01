@@ -37,7 +37,10 @@
   const los = () => { ziarno |= 0; ziarno = ziarno + 0x6D2B79F5 | 0; let t = Math.imul(ziarno ^ ziarno >>> 15, 1 | ziarno); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   let licznik = 0;
   const uid = () => 'demo-' + (++licznik).toString(36).padStart(4, '0');
-  const rola = G.demo === 'kierownik' ? 'kierownik' : 'wlasciciel';
+  /* ?demo=kontrola: te same dane co właściciel, rola 'kontrola' — odczyt jak właściciel, każdy zapis odrzucany (BRAK_UPRAWNIEN). */
+  const rola = G.demo === 'kierownik' ? 'kierownik' : G.demo === 'kontrola' ? 'kontrola' : 'wlasciciel';
+  const czyta = rola !== 'kierownik';
+  const NAZWA = { wlasciciel: 'Michał', kierownik: 'Kierownik produkcji', kontrola: 'Sylwia' };
   const db = { prac: [], wpisy: {}, zaliczki: [], zamk: {}, dost: [], ust: { norma_dzienna: 8, mnoznik_nadg: 1.5, mnoznik_weekend: 2 } };
 
   const osoby = {
@@ -112,19 +115,22 @@
   }
   for (let k = 3; k >= 2; k--) { const rm = G.przesunMies(teraz.getFullYear(), teraz.getMonth() + 1, -k); db.zamk[G.ymZ(rm[0], rm[1])] = migawka(rm[0], rm[1]); }
   db.dost.push({ id: uid(), rola: 'wlasciciel', nazwa: 'Michał', aktywny: true, created_at: new Date(Date.now() - 40 * 864e5).toISOString(), ostatnio: new Date().toISOString() },
-    { id: uid(), rola: 'kierownik', nazwa: 'Kierownik produkcji', aktywny: true, created_at: new Date(Date.now() - 39 * 864e5).toISOString(), ostatnio: new Date(Date.now() - 5e6).toISOString() });
+    { id: uid(), rola: 'kierownik', nazwa: 'Kierownik produkcji', aktywny: true, created_at: new Date(Date.now() - 39 * 864e5).toISOString(), ostatnio: new Date(Date.now() - 5e6).toISOString() },
+    { id: uid(), rola: 'kontrola', nazwa: 'Sylwia', aktywny: true, created_at: new Date(Date.now() - 2 * 864e5).toISOString(), ostatnio: new Date(Date.now() - 9e6).toISOString() });
 
   const wl = () => { if (rola !== 'wlasciciel') throw blad('BRAK_UPRAWNIEN'); };
+  const pisze = () => { if (rola === 'kontrola') throw blad('BRAK_UPRAWNIEN'); };
   const czysc = w => ({ pracownik_id: w.pracownik_id, dzien: w.dzien, status: w.status, start_t: w.start_t, koniec_t: w.koniec_t, przerwa_min: w.przerwa_min, godz_podst: w.godz_podst, godz_nadg: w.godz_nadg, uwagi: w.uwagi });
-  const prac = p => { const o = Object.assign({}, p); if (rola !== 'wlasciciel') delete o.stawka; return o; };
+  const prac = p => { const o = Object.assign({}, p); if (!czyta) delete o.stawka; return o; };
 
   const F = {
-    godz_start: () => ({ rola: rola, nazwa: rola === 'wlasciciel' ? 'Michał' : 'Kierownik produkcji', ustawienia: Object.assign({}, db.ust), pracownicy: widoczni().map(prac) }),
+    godz_start: () => ({ rola: rola, nazwa: NAZWA[rola], tylko_odczyt: rola === 'kontrola', ustawienia: Object.assign({}, db.ust), pracownicy: widoczni().map(prac) }),
     godz_miesiac: a => {
       const ids = new Set(widoczni().map(p => p.id));
-      return { wpisy: wpisyMies(a.p_rok, a.p_miesiac).filter(w => ids.has(w.pracownik_id)).map(czysc), zaliczki: rola === 'wlasciciel' ? zalMies(a.p_rok, a.p_miesiac) : [], zamkniety: !!db.zamk[G.ymZ(a.p_rok, a.p_miesiac)] };
+      return { wpisy: wpisyMies(a.p_rok, a.p_miesiac).filter(w => ids.has(w.pracownik_id)).map(czysc), zaliczki: czyta ? zalMies(a.p_rok, a.p_miesiac) : [], zamkniety: !!db.zamk[G.ymZ(a.p_rok, a.p_miesiac)] };
     },
     godz_zapisz_wpisy: a => {
+      pisze();
       const ids = new Set(widoczni().map(p => p.id)), lista = a.p_wpisy;
       if (!Array.isArray(lista)) throw blad('BLEDNE_DANE');
       if (lista.length > 200) throw blad('ZA_DUZO_WPISOW');
@@ -138,14 +144,35 @@
       return { wpisy: gotowe.map(o => { o.zmienil = F.godz_start().nazwa; o.updated_at = new Date().toISOString(); db.wpisy[o.pracownik_id + '|' + o.dzien] = o; return czysc(o); }) };
     },
     godz_usun_wpis: a => {
+      pisze();
       if (!widoczni().some(p => p.id === a.p_pracownik)) throw blad('BRAK_UPRAWNIEN');
       if (db.zamk[a.p_dzien.slice(0, 7)]) throw blad('MIESIAC_ZAMKNIETY');
       delete db.wpisy[a.p_pracownik + '|' + a.p_dzien]; return { ok: true };
     },
     godz_pracownik_zapisz: a => {
-      wl(); const d = a.p_dane; let p = d.id && db.prac.find(x => x.id === d.id);
-      if (!p) { p = { id: uid(), nazwisko: '', imie: '', grupa: 'produkcja', stawka: null, aktywny: true, kolejnosc: 0 }; db.prac.push(p); }
-      ['nazwisko', 'imie', 'grupa', 'stawka', 'aktywny', 'kolejnosc'].forEach(k => { if (k in d) p[k] = d[k]; });
+      /* Jak w cloud/schema.sql: bez id = nowa osoba (nazwisko i grupa wymagane), z id = zmiana tylko podanych pól;
+         puste nazwisko lub grupa przy zmianie zostawiają starą wartość, „stawka": null czyści stawkę. Osób się nie kasuje. */
+      wl(); const d = a.p_dane;
+      if (!d || typeof d !== 'object' || Array.isArray(d)) throw blad('BLEDNE_DANE');
+      const nazw = String(d.nazwisko == null ? '' : d.nazwisko).trim(), gr = d.grupa || null;
+      const st = d.stawka == null || d.stawka === '' ? null : G.r2(+d.stawka);
+      if (gr && G.GRUPY.indexOf(gr) < 0) throw blad('BLEDNE_DANE');
+      if (st != null && !(st >= 0 && st <= 999999.99)) throw blad('BLEDNE_DANE');
+      let p;
+      if (!d.id) {
+        if (!nazw || !gr) throw blad('BLEDNE_DANE');
+        p = { id: uid(), nazwisko: nazw, imie: String(d.imie == null ? '' : d.imie).trim(), grupa: gr, stawka: st, aktywny: d.aktywny == null ? true : !!d.aktywny, kolejnosc: Math.trunc(+d.kolejnosc || 0) };
+        db.prac.push(p);
+      } else {
+        p = db.prac.find(x => x.id === d.id);
+        if (!p) throw blad('BRAK_PRACOWNIKA');
+        if (nazw) p.nazwisko = nazw;
+        if ('imie' in d) p.imie = String(d.imie == null ? '' : d.imie).trim();
+        if (gr) p.grupa = gr;
+        if ('stawka' in d) p.stawka = st;
+        if (d.aktywny != null) p.aktywny = !!d.aktywny;
+        if (d.kolejnosc != null && d.kolejnosc !== '') p.kolejnosc = Math.trunc(+d.kolejnosc);
+      }
       return { pracownik: Object.assign({}, p) };
     },
     godz_zaliczka_zapisz: a => {
@@ -161,7 +188,8 @@
     godz_zaliczka_usun: a => { wl(); const z = db.zaliczki.find(x => x.id === a.p_id); if (z && db.zamk[z.dzien.slice(0, 7)]) throw blad('MIESIAC_ZAMKNIETY'); db.zaliczki = db.zaliczki.filter(x => x.id !== a.p_id); return { ok: true }; },
     godz_ustawienia_zapisz: a => { wl(); ['norma_dzienna', 'mnoznik_nadg', 'mnoznik_weekend'].forEach(k => { if (a.p_dane[k] != null) db.ust[k] = +a.p_dane[k]; }); return { ustawienia: Object.assign({}, db.ust) }; },
     godz_podsumowanie: a => {
-      wl(); const zb = new Set(Object.keys(db.zamk));
+      if (!czyta) throw blad('BRAK_UPRAWNIEN');
+      const zb = new Set(Object.keys(db.zamk));
       Object.values(db.wpisy).forEach(w => zb.add(w.dzien.slice(0, 7)));
       db.zaliczki.forEach(z => zb.add(z.dzien.slice(0, 7)));
       return {

@@ -19,10 +19,11 @@
   /* „Więcej" jest tylko tam, gdzie nawigacja ma mało miejsca: telefon pionowo i telefon poziomo. */
   const maWiecej = () => G.uklad === 'tel' || G.niski;
   const t0 = new Date();
-  G.stan = { widok: null, dzien: G.dzis(), rok: t0.getFullYear(), mies: t0.getMonth() + 1, zazn: new Set(), filtr: null, osoba: null, kom: null, kot: null, cofki: [], zwin: new Set(), wykres: 'h', blysk: null };
+  G.stan = { widok: null, dzien: G.dzis(), rok: t0.getFullYear(), mies: t0.getMonth() + 1, zazn: new Set(), filtr: null, osoba: null, skad: null, kom: null, kot: null, cofki: [], zwin: new Set(), wykres: 'h', blysk: null };
 
   const NAV = { dzien: 'Dzień', miesiac: 'Miesiąc', rozl: 'Rozliczenie', wiecej: 'Więcej', prac: 'Pracownicy', ust: 'Ustawienia i linki' };
-  const pozycje = () => !G.wlasciciel() ? ['dzien', 'miesiac'] : !maWiecej() ? ['dzien', 'miesiac', 'rozl', 'prac', 'ust'] : ['dzien', 'miesiac', 'rozl', 'wiecej'];
+  /* Kontrola (podgląd): trzy widoki do przeglądania, bez zakładek administracyjnych. */
+  const pozycje = () => G.kontrola() ? ['dzien', 'miesiac', 'rozl'] : !G.wlasciciel() ? ['dzien', 'miesiac'] : !maWiecej() ? ['dzien', 'miesiac', 'rozl', 'prac', 'ust'] : ['dzien', 'miesiac', 'rozl', 'wiecej'];
 
   /* Wysokość lepkiego nagłówka (--nagl-h) mierzy ResizeObserver, więc po obrocie ekranu nagłówki grup
      i wysokość siatki miesiąca nie liczą się ze starej wartości. */
@@ -42,7 +43,7 @@
     const w = G.stan.widok, akt = maWiecej() && (w === 'prac' || w === 'ust') ? 'wiecej' : w;
     document.querySelector('.nav').innerHTML = '<div class="nav-znak">' + G.znak(32) + '<span>Godziny</span></div><ul>' + pozycje().map(p =>
       '<li><button type="button" data-a="nav" data-v="' + p + '"' + (p === akt ? ' aria-current="page"' : '') + '>' + G.ik(p) + '<span>' + NAV[p] + '</span></button></li>').join('') + '</ul>' +
-      '<p class="nav-kto">' + esc(S.nazwa) + (G.demo ? ' · demo' : '') + '</p>';
+      '<p class="nav-kto">' + esc(S.nazwa) + (G.kontrola() ? ' · podgląd' : '') + (G.demo ? ' · demo' : '') + '</p>';
   }
 
   let raf = 0;
@@ -68,7 +69,7 @@
   G.odswiez = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; G.render(); }); };
   G.idz = function (widok) {
     G.stan.widok = widok;
-    const w = G.widoki[widok]; if (w && w.wejscie && (G.wlasciciel() || widok === 'dzien' || widok === 'miesiac')) w.wejscie();
+    const w = G.widoki[widok]; if (w && w.wejscie && (G.wlasciciel() || widok === 'dzien' || widok === 'miesiac' || (widok === 'rozl' && G.widziKwoty()))) w.wejscie();
     G.render(); window.scrollTo(0, 0);
   };
   function zmienMies(n) {
@@ -79,7 +80,7 @@
   G.zmienMies = zmienMies;
 
   G.akcje = {
-    nav(el) { const s = G.stan; s.osoba = null; if (el.dataset.v === 'dzien' && s.widok === 'dzien' && s.dzien !== G.dzis()) s.dzien = G.dzis(); G.idz(el.dataset.v); },
+    nav(el) { const s = G.stan; s.osoba = null; s.skad = null; if (el.dataset.v === 'dzien' && s.widok === 'dzien' && s.dzien !== G.dzis()) s.dzien = G.dzis(); G.idz(el.dataset.v); },
     idz(el) { G.idz(el.dataset.v); },
     miesPop() { zmienMies(-1); }, miesNast() { zmienMies(1); }, miesBiez() { zmienMies(null); },
     ponow() { G.wyslij(); },
@@ -132,7 +133,7 @@
       if (s.widok === 'dzien') { e.preventDefault(); G.widoki.dzien.idz(G.dodajDni(s.dzien, n)); }
       else if (s.widok === 'miesiac' || s.widok === 'rozl') { e.preventDefault(); zmienMies(n); }
     } else if (k === 't' || k === 'T') { if (s.widok === 'dzien') G.widoki.dzien.idz(G.dzis()); else if (s.widok === 'miesiac' || s.widok === 'rozl') zmienMies(null); }
-    else if (/^[1-5]$/.test(k)) { const p = pozycje()[+k - 1]; if (p) { s.osoba = null; G.idz(p); } }
+    else if (/^[1-5]$/.test(k)) { const p = pozycje()[+k - 1]; if (p) { s.osoba = null; s.skad = null; G.idz(p); } }
   });
   const poZmianieUkladu = () => { ustalUklad(); const s = G.stan; if (S.rola) { if (!maWiecej() && s.widok === 'wiecej') s.widok = 'prac'; G.render(); } };
   [mqN, mqK, mqS].forEach(q => q.addEventListener('change', poZmianieUkladu));
@@ -195,7 +196,9 @@
   }
   function uruchom() {
     powloka();
-    G.stan.widok = G.komp ? 'miesiac' : 'dzien';
+    G.stan.osoba = null; G.stan.skad = null;
+    /* Kontrola zaczyna od Rozliczenia — po to dostała link. */
+    if (G.kontrola()) { G.stan.widok = 'rozl'; G.widoki.rozl.wejscie(); } else G.stan.widok = G.komp ? 'miesiac' : 'dzien';
     G.render(); baneryGora();
     if (S.kolejka.length) G.wyslij();
   }

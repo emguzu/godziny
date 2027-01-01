@@ -61,6 +61,8 @@
 
   /* ---- pigułka zapisu ---- */
   G.pigulka = function () {
+    /* Rola kontrola nic nie zapisuje: zamiast stanu zapisu stała, spokojna plakietka trybu podglądu. */
+    if (G.kontrola()) return '<span class="pig pig-podgl">' + G.ik('oko') + 'Podgląd — bez zmian</span>';
     const z = G.S.zapis, n = G.S.kolejka.length, off = !navigator.onLine;
     if (z.stan === 'blad') return '<button type="button" class="pig pig-zle" data-a="ponow"><i></i>Nie zapisano · Ponów</button>';
     if (z.stan === 'offline' || off) return '<span class="pig pig-off"><i></i>Offline' + (n ? ' · ' + n + ' ' + G.odm(n, 'czeka', 'czekają', 'czeka') : '') + '</span>';
@@ -72,6 +74,7 @@
   let ostStan = 'ok';
   G.pigOdswiez = () => {
     document.querySelectorAll('.pig').forEach(el => { el.outerHTML = G.pigulka(); });
+    if (G.kontrola()) return; /* podgląd: nie ma stanu zapisu do ogłaszania */
     const z = G.S.zapis, n = G.S.kolejka.length, off = z.stan === 'offline' || !navigator.onLine;
     const klucz = z.stan === 'blad' ? 'blad' : off ? 'off' + n : z.stan === 'zapis' ? 'zapis' : 'ok';
     if (klucz === ostStan) return;
@@ -149,8 +152,10 @@
       },
     };
     /* Tło zamyka dopiero po pełnym stuknięciu w samo tło: naciśnięcie zaczęte na arkuszu i puszczone obok nie zamyka. */
+    /* Drugie stuknięcie podwójnego kliknięcia w przycisk, który otworzył arkusz, trafia już w tło — przez chwilę po otwarciu go nie liczymy. */
     let tloDol = false;
-    tlo.addEventListener('pointerdown', e => { tloDol = e.target === tlo; });
+    const otwarto = Date.now();
+    tlo.addEventListener('pointerdown', e => { tloDol = e.target === tlo && Date.now() - otwarto > 350; });
     tlo.addEventListener('click', e => { if (e.target === tlo && tloDol) a.zamknij(); tloDol = false; });
     /* Pole z klawiaturą ekranową przewija się na środek widocznej części arkusza. */
     tr.addEventListener('focusin', e => {
@@ -324,14 +329,15 @@
   /* ---- wspólne nagłówki ---- */
   G.paskiStanu = function (zamk, m) {
     let s = '';
-    if (!navigator.onLine) s += '<div class="pas pas-syg pas-36">Bez internetu — wpisy zostają w telefonie i wyślą się same</div>';
+    const ro = G.kontrola();
+    if (!navigator.onLine) s += '<div class="pas pas-syg pas-36">' + (ro ? 'Bez internetu — widzisz dane pobrane wcześniej' : 'Bez internetu — wpisy zostają w telefonie i wyślą się same') + '</div>';
     /* Miesiąc nigdy nie został pobrany (brak sieci i brak kopii): lista wygląda na pustą, choć w bazie mogą być wpisy. */
-    if (m && m.stan === 'offline' && !m.czas) s += '<button type="button" class="pas pas-syg pas-b" data-a="ponowMies">Nie udało się wczytać wpisów tego miesiąca. To, co wpiszesz teraz, zastąpi wpisy z innych urządzeń · Spróbuj ponownie</button>';
+    if (m && m.stan === 'offline' && !m.czas) s += '<button type="button" class="pas pas-syg pas-b" data-a="ponowMies">Nie udało się wczytać wpisów tego miesiąca' + (ro ? '' : '. To, co wpiszesz teraz, zastąpi wpisy z innych urządzeń') + ' · Spróbuj ponownie</button>';
     if (zamk) s += '<div class="pas pas-zamk">' + G.ik('klodka') + '<span>' + esc(zamk) + ' — miesiąc zamknięty, tylko podgląd</span>' + (G.wlasciciel() ? '<button type="button" class="b b-dr" data-a="otworzMies">Otwórz ponownie</button>' : '') + '</div>';
     return s;
   };
   G.segGrup = function () {
-    if (!G.wlasciciel()) return '';
+    if (!G.widziKwoty()) return '';
     const a = G.S.prac.filter(p => p.aktywny), t = a.filter(p => p.grupa !== 'produkcja').length;
     return G.seg('Grupa', 'grupa', [['teren', 'Teren (' + t + ')'], ['produkcja', 'Produkcja (' + (a.length - t) + ')'], ['wszyscy', 'Wszyscy (' + a.length + ')']], G.lok.grupa, 'seg-gr');
   };

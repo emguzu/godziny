@@ -452,6 +452,45 @@ body.kb .nav, body.kb #pasek { display: none; }
 .lista-p .w-st { flex: none; font-size: 1.0625rem; font-weight: 400; color: var(--fg-2); }
 .lista-p .brak-st { color: var(--signal); font-weight: 600; }
 details.arch { color: var(--fg-2); }
+/* Pracownicy: lista z przełącznikiem „Pracuje", wyszukiwarka, sekcja „Już nie pracują". */
+.p-lista { display: grid; gap: var(--s-3); min-width: 0; }
+.p-lista [hidden] { display: none !important; }
+.p-gora { display: grid; gap: var(--s-2); }
+.p-gora > .b { width: 100%; }
+.p-szuk input { min-height: 52px; -webkit-appearance: none; appearance: none; }
+.p-uw { padding: var(--s-2) var(--s-3); border-radius: var(--r-s); background: var(--signal-bg); color: var(--signal); font-weight: 600; }
+.lista-os li { display: flex; align-items: stretch; min-height: 68px; border-bottom: var(--bw) solid var(--line-soft); }
+.lista-os li:last-child { border-bottom: 0; }
+.lista-os li.blysk { animation: blysk 1200ms ease-out; }
+.p-os { flex: 1; min-width: 0; display: flex; align-items: center; padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4); text-align: left; transition: background-color 80ms; }
+.p-os:active { background: var(--surface-2); }
+.p-os .w-n small { display: block; margin-top: 2px; }
+.przel { flex: none; width: 92px; display: grid; justify-items: center; align-content: center; gap: 4px; padding: var(--s-2); font-size: .875rem; font-weight: 600; color: var(--fg-2); border-left: var(--bw) solid var(--line-soft); transition: background-color 80ms; }
+.przel:active { background: var(--surface-2); }
+.przel i { position: relative; width: 52px; height: 30px; border-radius: 15px; background: var(--line); transition: background-color var(--t-fast); }
+.przel i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px rgba(0, 0, 0, .3); transition: transform var(--t-fast) var(--ease-out); }
+.przel[aria-checked="true"] { color: var(--ok); }
+.przel[aria-checked="true"] i { background: var(--ok); }
+.przel[aria-checked="true"] i::after { transform: translateX(22px); }
+.p-przyw { flex: none; align-self: center; margin: 0 var(--s-3) 0 var(--s-2); }
+.p-arch { display: grid; gap: var(--s-2); margin-top: var(--s-3); }
+.p-arch-b { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 56px; padding: 0 var(--s-2); text-align: left; font-weight: 600; color: var(--fg-2); border-top: var(--bw) solid var(--line); }
+.p-arch-b[aria-expanded="true"] .troj { transform: rotate(90deg); }
+.p-arch [data-zwin] { display: grid; gap: var(--s-2); }
+.p-arch .w-n { color: var(--fg-2); }
+.kafle-gr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kafle-gr .kaf { min-height: 64px; min-width: 0; padding: 0 4px; font-size: 1.125rem; font-weight: 600; }
+@media (max-width: 359px) { .kafle-gr .kaf { font-size: 1rem; } }
+@media (hover: hover) { .p-os:hover, .przel:hover { background: var(--surface-2); } }
+:root[data-uklad="komp"] .p-lista { max-width: 760px; }
+:root[data-uklad="komp"] .p-gora, :root[data-uklad="sr"] .p-gora { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+:root[data-uklad="komp"] .p-gora > .b, :root[data-uklad="sr"] .p-gora > .b { width: auto; }
+:root[data-uklad="komp"] .lista-os li { min-height: 56px; }
+:root[data-uklad="komp"] .lista-os .w-n { font-size: 1.0625rem; display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); }
+:root[data-uklad="komp"] .lista-os .w-n small { font-size: 1rem; flex: none; margin: 0; }
+:root[data-uklad="komp"] .przel { width: auto; grid-auto-flow: column; gap: var(--s-2); padding: 0 var(--s-3); }
+:root[data-niski] .kafle-gr .kaf { min-height: 48px; }
+@media (prefers-reduced-motion: reduce) { .przel i, .przel i::after { transition: none; } }
 .ust { display: grid; gap: var(--s-3); max-width: 760px; }
 .lista-d { display: grid; gap: var(--s-2); }
 .lista-d li { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); align-items: center; justify-content: space-between; padding: var(--s-3); border: var(--bw) solid var(--line-soft); border-radius: var(--r-m); }
@@ -459,6 +498,75 @@ details.arch { color: var(--fg-2); }
 .lista-d small { color: var(--fg-2); }
 .form-d { display: grid; gap: var(--s-3); padding-top: var(--s-3); border-top: var(--bw) solid var(--line-soft); }
 .form-d .b { justify-self: start; }
+
+/* ---------- Rola „kontrola" (podgląd bez zmian) ---------- */
+/* Plakietka w nagłówku zamiast pigułki zapisu. Telefon pionowo: własny, wyśrodkowany rząd pod przyciskami nagłówka. */
+.pig-podgl { background: var(--surface-2); border-color: var(--line); color: var(--fg); font-weight: 600; }
+.pig-podgl .ik { width: 18px; height: 18px; color: var(--fg-2); }
+:root[data-uklad="tel"] .pig-podgl { flex-basis: 100%; justify-content: center; margin-left: 0; min-height: 28px; }
+/* Wybór roli przy nowym linku: nazwa i jedno zdanie opisu. */
+.role { display: grid; gap: var(--s-2); }
+.rola { display: grid; gap: 2px; text-align: left; padding: var(--s-3); min-height: 56px; background: var(--surface); border: var(--bw) solid var(--line); border-radius: var(--r-m); }
+.rola b { font-weight: 600; }
+.rola small { font-size: .875rem; color: var(--fg-2); }
+.rola[aria-checked="true"] { border-color: var(--accent); background: var(--select-bg); box-shadow: inset 0 0 0 1px var(--accent); }
+
+/* ---------- Samokontrola i „Skąd ta kwota" ---------- */
+.skad { display: grid; gap: var(--s-3); grid-template-columns: minmax(0, 1fr); }
+.skad .os-g h2 small { display: block; font: 400 .9375rem/1.3 var(--f-t); color: var(--fg-2); }
+.sk-kontrole { display: grid; gap: var(--s-2); }
+.sk-spr { display: flex; align-items: center; gap: var(--s-2) var(--s-3); flex-wrap: wrap; padding: var(--s-3); background: var(--surface); border: var(--bw) solid var(--line); border-radius: var(--r-m); }
+.sk-spr > div { flex: 1; min-width: 200px; display: grid; gap: 2px; }
+.sk-spr b { font: 700 1.25rem/1.2 var(--f-n); }
+.sk-spr small { font-size: .875rem; color: var(--fg-2); }
+.sk-spr > .ik { flex: none; width: 32px; height: 32px; padding: 6px; border-radius: 50%; stroke-width: 3; }
+.sk-kr { flex: none; width: 12px; height: 12px; margin: 0 10px; border-radius: 50%; background: var(--fg-2); }
+.sk-ok { border-color: var(--ok); background: var(--ok-bg); }
+.sk-ok b { color: var(--ok); }
+.sk-ok > .ik { background: var(--ok); color: var(--ok-bg); }
+.sk-roznica { border-color: var(--bad); background: var(--bad-bg); }
+.sk-roznica b { color: var(--bad); }
+.sk-roznica small { color: var(--fg); }
+.sk-roznica > .ik { background: var(--bad); color: var(--bad-bg); }
+.sk-zamk > .ik { background: var(--surface-2); color: var(--fg-2); stroke-width: 2; }
+.tab-sk th, .tab-sk td { height: 36px; }
+.tab-sk .sk-d { font-weight: 600; }
+.tab-sk .sk-d small { font-weight: 400; color: var(--fg-2); }
+.tab-sk .sk-w small { font-size: .875rem; color: var(--fg-2); }
+.tab-sk .sk-u { white-space: normal; min-width: 220px; font-size: .875rem; color: var(--fg-2); }
+.tab-sk .sk-u b { font-weight: 600; color: var(--fg); }
+.tab-sk .sk-u b.blad { color: var(--bad); }
+.tab-sk tr.wk > * { background: var(--weekend-bg); }
+.tab-sk tr.sk-nt > :first-child { box-shadow: inset 4px 0 0 var(--signal); }
+.tab-sk tr.sk-zle > :first-child { box-shadow: inset 4px 0 0 var(--bad); }
+.tab-sk tfoot td { font-weight: 600; }
+/* Telefon pionowo: pięć zwartych kolumn, uwagi pod wpisem — bez przewijania w bok. */
+:root[data-uklad="tel"] .tab-sk { font-size: .9375rem; }
+:root[data-uklad="tel"] .tab-sk th, :root[data-uklad="tel"] .tab-sk td { height: 34px; padding: 4px; }
+:root[data-uklad="tel"] .tab-sk tr > :first-child { padding-left: 8px; }
+:root[data-uklad="tel"] .tab-sk tr > :last-child { padding-right: 8px; }
+:root[data-uklad="tel"] .tab-sk .sk-w, :root[data-uklad="tel"] .tab-sk tfoot td { white-space: normal; }
+:root[data-uklad="tel"] .tab-sk .sk-w { overflow-wrap: anywhere; } /* długa uwaga bez spacji nie rozpycha tabeli poza ekran */
+:root[data-uklad="tel"] .tab-sk small.sk-u { display: block; min-width: 0; }
+.sk-rach { max-width: 760px; }
+.sk-ust { font-size: .9375rem; color: var(--fg-2); }
+.sk-ust b { font-weight: 600; color: var(--fg); white-space: nowrap; }
+.sk-r { display: grid; }
+.sk-r li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+.sk-r li span { display: grid; gap: 2px; min-width: 0; }
+.sk-r li b { font-weight: 500; }
+.sk-r li small { font-size: .9375rem; color: var(--fg-2); }
+.sk-r li strong { font-weight: 600; white-space: nowrap; }
+.sk-r .sk-s { border-top: var(--bw) solid var(--line); }
+.sk-r .sk-s b, .sk-r .sk-s strong, .sk-r .sk-w b { font-weight: 700; }
+.sk-r .sk-w { border-bottom: 0; border-top: 3px double var(--fg); }
+.sk-r .sk-w strong { font: 700 1.5rem var(--f-n); }
+.sk-przyp { font-size: .875rem; color: var(--fg-2); }
+.sk-przyp .lnk { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s-2); font-weight: 600; color: var(--fg); }
+/* Nazwisko w tabeli rozliczenia otwiera „Skąd ta kwota": cel dotyku na całą komórkę, nie tylko na litery. */
+.tab-roz tbody th[scope="row"] .lnk { display: flex; align-items: center; width: 100%; min-height: 32px; }
+:root[data-uklad="sr"] .tab-roz tbody th[scope="row"] { padding-top: 0; padding-bottom: 0; }
+:root[data-uklad="sr"] .tab-roz tbody th[scope="row"] .lnk { min-height: 46px; }
 
 /* ---------- Brak dostępu / start ---------- */
 .brama, .start { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: calc(env(safe-area-inset-top) + var(--s-5)) var(--s-4) calc(env(safe-area-inset-bottom) + var(--s-5)); }
@@ -701,8 +809,23 @@ details.arch { color: var(--fg-2); }
   .tab th, .tab td { height: auto !important; padding: 3pt 6pt !important; border-bottom: .5pt solid #999; font-size: 10pt !important; }
   .tab-roz tbody th[scope="row"], .tab-roz thead th:first-child { position: static; border-right: 0; }
   .lnk { text-decoration: none; }
+  .tab-roz tbody th[scope="row"] .lnk { display: inline !important; min-height: 0 !important; }
   .kafle-l { grid-template-columns: repeat(4, 1fr) !important; }
   .kaf-l { grid-column: auto !important; }
   .kaf-l b { font-size: 16pt !important; }
   .kaf-l::before { display: none; }
+  /* „Skąd ta kwota": jedna osoba na stronie pionowej (tam, gdzie przeglądarka zna nazwane strony; inaczej poziomo). */
+  @page skad { size: A4 portrait; margin: 12mm; }
+  .skad { page: skad; gap: 8pt; }
+  .skad .os-g h2 { font-size: 14pt; }
+  .sk-spr { padding: 4pt 6pt; background: #fff; border: .5pt solid #000; break-inside: avoid; }
+  .sk-spr b { font-size: 11pt; color: #000; }
+  .sk-spr small { color: #000; }
+  .sk-spr > .ik { width: 16pt; height: 16pt; padding: 2pt; background: #fff; color: #000; border: .5pt solid #000; }
+  .tab-sk tr { break-inside: avoid; }
+  .tab-sk tr.wk > * { background: #eee !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .tab-sk .sk-u { color: #000; }
+  .sk-rach { max-width: none; padding: 0; border: 0; break-inside: avoid; }
+  .sk-r li { padding: 3pt 0; }
+  .sk-r .sk-w strong { font-size: 14pt; }
 }
