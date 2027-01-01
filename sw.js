@@ -1,7 +1,7 @@
 /* Godziny — service worker.
    Pliki aplikacji: sieć najpierw (aktualizacje wchodzą od razu), pamięć podręczna jako zapas bez zasięgu.
    Czcionki Google: pamięć podręczna najpierw. Wywołania bazy (/rest/) NIGDY nie są buforowane. */
-const CACHE = "godziny-v8";
+const CACHE = "godziny-v9";
 const PLIKI = ["./", "index.html", "app.css", "app.js", "config.js", "js/util.js", "js/api.js", "js/store.js", "js/ui.js", "js/dzien.js", "js/miesiac.js", "js/rozliczenie.js", "js/admin.js",
   "manifest.webmanifest", "icon.svg", "icon-180.png", "icon-512.png", "icon-maskable-512.png",
   "wpis/", "wpis/index.html", "wpis/manifest.webmanifest"];

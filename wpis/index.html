@@ -196,6 +196,19 @@ main{padding:6px max(12px,env(safe-area-inset-right)) calc(env(safe-area-inset-b
 .siatka button.pol{font-weight:600;color:var(--fg2)}
 .siatka button.wyb{background:var(--sel);border-color:var(--sig);border-width:2px;color:var(--fg)}
 .siatka button:disabled{opacity:.4}
+/* kalendarz: wybór dnia po stuknięciu w datę */
+.kalg{display:grid;grid-template-columns:56px 1fr 56px;align-items:center;gap:8px;margin-bottom:8px}
+.kalg h2{margin:0;text-align:center;text-transform:capitalize}
+.kalg button{height:48px;border-radius:var(--r-m);border:var(--bw) solid var(--line);background:var(--sur);font-size:24px;font-weight:600}
+.kal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.kal span{height:24px;display:grid;place-items:center;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--fg2)}
+.kal button{position:relative;height:48px;border-radius:12px;border:var(--bw) solid transparent;background:var(--sur);font:700 20px/1 var(--fn);color:var(--fg)}
+.kal button.wolny{color:var(--fg2);font-weight:600}
+.kal button.jest::after{content:'';position:absolute;left:50%;bottom:6px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--ok)}
+.kal button.dzis{border-color:var(--fg2)}
+.kal button.wyb{background:var(--sel);border-color:var(--sig);border-width:2px}
+.kal button:active,.kalg button:active{background:var(--soft)}
+.kaldz{display:block;width:100%;height:56px;margin-top:12px;border-radius:var(--r-m);background:var(--acc);color:var(--acc-ink);font-weight:600}
 .inna{display:block;width:100%;height:48px;margin-top:8px;border-radius:var(--r-m);border:var(--bw) solid var(--line);font-weight:500;color:var(--fg2)}
 .szyb{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-top:12px}
 .szyb button{height:64px;border-radius:var(--r-m);background:var(--acc);color:var(--acc-ink);font-weight:600}
@@ -270,7 +283,7 @@ main{padding:6px max(12px,env(safe-area-inset-right)) calc(env(safe-area-inset-b
 <header id="hd" hidden>
   <div class="data">
     <button type="button" class="ik" id="pop" aria-label="Poprzedni dzień" title="Poprzedni dzień">‹</button>
-    <button type="button" class="dzb" id="dz" title="Wróć do dziś"></button>
+    <button type="button" class="dzb" id="dz" title="Wybierz dzień z kalendarza"></button>
     <button type="button" class="ik" id="nast" aria-label="Następny dzień" title="Następny dzień">›</button>
   </div>
   <button type="button" class="inny" id="inny" hidden></button>
@@ -726,7 +739,7 @@ function karta(p){
 function rysuj(){
   const d = new Date(dzien+'T12:00:00'), dzis = dzisIso(), dm = d.getDate()+'.'+String(d.getMonth()+1).padStart(2,'0'), sw = swieto(dzien) ? ' · święto' : '';
   $('dz').innerHTML = '<b>'+(dzien===dzis ? 'Dziś' : DNI[d.getDay()])+'</b><small>'+dm+'.'+d.getFullYear()+(dzien===dzis?' · '+DNI[d.getDay()]:'')+sw+'</small>';
-  $('dz').setAttribute('aria-label', (dzien===dzis ? 'Dziś, ' : '')+DNI[d.getDay()]+' '+dm+'.'+d.getFullYear()+(sw ? ', święto' : '')+(dzien===dzis ? '' : ' — wróć do dziś'));
+  $('dz').setAttribute('aria-label', (dzien===dzis ? 'Dziś, ' : '')+DNI[d.getDay()]+' '+dm+'.'+d.getFullYear()+(sw ? ', święto' : '')+' — wybierz dzień z kalendarza');
   $('inny').hidden = dzien === dzis; $('inny').textContent = 'Edytujesz: '+DNK[d.getDay()]+' '+dm+' · Wróć do dziś';
   $('zamkP').hidden = !zamk;
   if (!osoby.length){ M.innerHTML = '<p class="pusto">Brak pracowników na liście.</p>'; liczniki(); return; }
@@ -915,6 +928,8 @@ $('tlo').addEventListener('click', e => {
   if (e.target === $('tlo') || (b && b.dataset.x)) return zamknij();
   if (!b || b.disabled) return;
   if (b.dataset.pelna){ if (rozwin) rozwin(); return; }
+  if (b.dataset.mc){ kalendarz(kalR, kalM + (+b.dataset.mc)); const n = $('ark').querySelector('[data-mc="'+b.dataset.mc+'"]'); if (n) n.focus({ preventScroll:true }); return; }
+  if (b.dataset.d){ const d = b.dataset.d; zamknij(); if (d !== dzien) idz(d, d > dzien ? 1 : -1); return; }
   const v = b.dataset.t || b.dataset.s;
   if (v){ const f = poWyborze; zamknij(); if (f) f(v); }
 });
@@ -996,7 +1011,25 @@ function idz(nowy, kier){
 function przesun(n, anim){ const d = new Date(dzien+'T12:00:00'); d.setDate(d.getDate()+n); idz(iso(d), anim ? n : 0); }
 function doDzis(){ const dz = dzisIso(); if (dzien !== dz) idz(dz, dz > dzien ? 1 : -1); }
 $('pop').onclick = () => przesun(-1, true); $('nast').onclick = () => przesun(1, true);
-$('dz').onclick = doDzis; $('inny').onclick = doDzis;
+$('dz').onclick = () => kalendarz(); $('inny').onclick = doDzis;
+/* ---- kalendarz: stuknięcie w datę na górze pokazuje cały miesiąc; kropka = w tym dniu są już wpisy ---- */
+const MIES = ['styczeń','luty','marzec','kwiecień','maj','czerwiec','lipiec','sierpień','wrzesień','październik','listopad','grudzień'];
+let kalR = 0, kalM = 0;
+function kalendarz(r, m){
+  if (r == null){ const d = new Date(dzien+'T12:00:00'); r = d.getFullYear(); m = d.getMonth(); }
+  const p = new Date(r, m, 1, 12); kalR = p.getFullYear(); kalM = p.getMonth();
+  const dzis = dzisIso(), sa = {}; Object.keys(wpisy).forEach(k => { sa[k.slice(k.indexOf('|') + 1)] = 1; });
+  const ile = new Date(kalR, kalM + 1, 0).getDate(), puste = (p.getDay() + 6) % 7;
+  let h = '<div class="kalg"><button type="button" data-mc="-1" aria-label="Poprzedni miesiąc">‹</button><h2 id="arkT">'+MIES[kalM]+' '+kalR+'</h2><button type="button" data-mc="1" aria-label="Następny miesiąc">›</button></div><div class="kal">';
+  ['pn','wt','śr','cz','pt','so','nd'].forEach(x => { h += '<span aria-hidden="true">'+x+'</span>'; });
+  for (let i = 0; i < puste; i++) h += '<i></i>';
+  for (let n = 1; n <= ile; n++){
+    const d = iso(new Date(kalR, kalM, n, 12)), x = new Date(d+'T12:00:00');
+    h += '<button type="button" data-d="'+d+'" class="'+(roboczy(d) ? '' : 'wolny ')+(sa[d] ? 'jest ' : '')+(d === dzis ? 'dzis ' : '')+(d === dzien ? 'wyb' : '')+'" aria-pressed="'+(d === dzien)+'" aria-label="'+DNI[x.getDay()]+' '+n+' '+MIES[kalM]+(d === dzis ? ', dziś' : '')+(sa[d] ? ', są wpisy' : '')+'">'+n+'</button>';
+  }
+  h += '</div>'+(dzien === dzis && kalR+'-'+kalM === dzis.slice(0,4)+'-'+(+dzis.slice(5,7) - 1) ? '' : '<button type="button" class="kaldz" data-d="'+dzis+'">Dziś</button>');
+  arkusz(h);
+}
 
 /* ---- gesty: przesuń uchwyt paska w bok (godzina, krok 30 min), przesuń listę w bok (dzień), przytrzymaj kartę (wyczyść wpis) ---- */
 let ciag = null, prz = null, dlugi = null, dlugiKiedy = 0, brzT = 0;
