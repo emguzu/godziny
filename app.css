@@ -358,6 +358,11 @@ body.kb .nav, body.kb #pasek { display: none; }
 .kal .kaf.wk { background: var(--weekend-bg); }
 .kal .kaf.dzis { border-color: var(--accent); border-width: 3px; }
 .kal .kaf[aria-pressed="true"] { background: var(--accent); }
+.kal .kaf { position: relative; }
+.kal .kaf.jest::after { content: ""; position: absolute; left: 50%; bottom: 5px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: currentColor; opacity: .7; }
+.kal-dz { width: 100%; margin-top: var(--s-3); }
+.nagl-kal { display: inline-flex; color: var(--fg-2); }
+.nagl-kal .ik { color: inherit; width: 20px; height: 20px; }
 .lista-kr { border: var(--bw) solid var(--line-soft); border-radius: var(--r-m); overflow: hidden; }
 .lista-kr > li { display: flex; align-items: center; gap: var(--s-3); min-height: 48px; padding: 4px var(--s-3); border-bottom: 1px solid var(--line-soft); }
 .lista-kr > li:last-child { border-bottom: 0; }

@@ -219,7 +219,7 @@
       Array.from(s.zazn).forEach(id => { if (zam || !lista.some(p => p.id === id)) s.zazn.delete(id); });
       const ciemny = document.documentElement.dataset.theme === 'dark';
       let h = '<header class="nagl"><div class="nagl-w"><button type="button" class="b b-ik b-56" data-a="dzienPop" aria-label="Poprzedni dzień">' + G.ik('lewo') + '</button>' +
-        '<h1 class="nagl-h1"><button type="button" class="nagl-t" data-a="kalendarz" aria-label="Wybierz dzień. Teraz: ' + G.fmtDP(d) + (sw ? ' (' + esc(sw) + ')' : '') + '">' + (zam ? G.ik('klodka') : '') + G.fmtDK(d) + '</button></h1>' +
+        '<h1 class="nagl-h1"><button type="button" class="nagl-t" data-a="kalendarz" aria-label="Wybierz dzień. Teraz: ' + G.fmtDP(d) + (sw ? ' (' + esc(sw) + ')' : '') + '">' + (zam ? G.ik('klodka') : '') + G.fmtDK(d) + '<span class="nagl-kal">' + G.ik('miesiac') + '</span></button></h1>' +
         '<button type="button" class="b b-ik b-56" data-a="dzienNast" aria-label="Następny dzień">' + G.ik('prawo') + '</button>' +
         (d !== dz ? '<button type="button" class="b b-dr" data-a="dzis">Dziś</button>' : '') + '<span class="rozp"></span>' +
         (G.wlasciciel() ? '' : '<button type="button" class="b b-ik" data-a="motywPrz" aria-label="Przełącz motyw na ' + (ciemny ? 'jasny' : 'ciemny') + '">' + G.ik(ciemny ? 'slonce' : 'ksiezyc') + '</button>') + G.pigulka() + '</div>' +
@@ -371,9 +371,12 @@
       tytul: () => G.fmtMies(r, m), klasa: 'ark-kal',
       tresc: () => {
         const dni = G.listaDni(r, m), dz = G.dzis(), odst = (G.data(dni[0]).getDay() + 6) % 7;
+        /* kropka = w tym dniu są już wpisy; miesiąc doczytuje się sam, a po wczytaniu arkusz rysuje się ponownie */
+        const sa = {}; Object.keys(G.potrzebny(G.ym(dni[0])).wpisy).forEach(k => { sa[k.slice(-10)] = 1; });
         return '<div class="rzad rzad-r"><button type="button" class="b b-dr" data-a="mm" data-v="-1">' + G.ik('lewo') + ' Poprzedni</button><button type="button" class="b b-dr" data-a="mm" data-v="1">Następny ' + G.ik('prawo') + '</button></div>' +
           '<div class="kal">' + ['pn', 'wt', 'śr', 'cz', 'pt', 'so', 'nd'].map(x => '<span>' + x + '</span>').join('') + Array(odst).fill('<i></i>').join('') +
-          dni.map(d => { const sw = G.swieto(d); return '<button type="button" class="kaf' + (G.roboczy(d) ? '' : ' wk') + (d === dz ? ' dzis' : '') + '" data-a="dz" data-v="' + d + '"' + (sw ? ' title="' + esc(sw) + '"' : '') + ' aria-label="' + G.fmtDP(d) + (sw ? ' (' + esc(sw) + ')' : '') + '" aria-pressed="' + (d === st().dzien) + '">' + (+d.slice(8)) + '</button>'; }).join('') + '</div>';
+          dni.map(d => { const sw = G.swieto(d); return '<button type="button" class="kaf' + (G.roboczy(d) ? '' : ' wk') + (d === dz ? ' dzis' : '') + (sa[d] ? ' jest' : '') + '" data-a="dz" data-v="' + d + '"' + (sw ? ' title="' + esc(sw) + '"' : '') + ' aria-label="' + G.fmtDP(d) + (sw ? ' (' + esc(sw) + ')' : '') + (d === dz ? ', dziś' : '') + (sa[d] ? ', są wpisy' : '') + '" aria-pressed="' + (d === st().dzien) + '">' + (+d.slice(8)) + '</button>'; }).join('') + '</div>' +
+          (st().dzien === dz ? '' : '<button type="button" class="b b-64 b-gl kal-dz" data-a="dz" data-v="' + dz + '">Dziś</button>');
       },
       akcje: { mm(el, e, a) { const x = G.przesunMies(r, m, +el.dataset.v); r = x[0]; m = x[1]; a.odswiez(); }, dz(el, e, a) { a.zamknij(); D.idz(el.dataset.v); } },
     });
