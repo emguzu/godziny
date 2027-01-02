@@ -50,6 +50,9 @@
     st().blysk = zb;
     setTimeout(() => { if (st().blysk === zb) st().blysk = null; document.querySelectorAll('.blysk').forEach(e => e.classList.remove('blysk')); }, 700);
   }
+  G.blysk = blysk;
+  /* Suwak godzin zamiast zwykłego paska: tylko gdy wolno edytować (zam = miesiąc zamknięty albo podgląd) i wpis ma obie godziny tego samego dnia. */
+  const zSuwakiem = (w, zam) => !zam && !!G.suwakOk && G.suwakOk(w);
   const blyskAttr = pid => { const b = st().blysk; return b && b.has(pid) ? ' style="--bd:-' + Math.round(performance.now() - b.od) + 'ms"' : ''; };
 
   function pytajNadpisanie(konf) {
@@ -123,12 +126,13 @@
 
   const KROPKA = '<i class="kropka" aria-hidden="true"></i><span class="sr">, czeka na wysłanie</span>';
   function wierszTel(p, w, zam) {
-    const s = st(), o = G.opisWpisu(w), k = G.klucz(p.id, s.dzien), zz = s.zazn.has(p.id);
-    return '<li class="w' + (zz ? ' zazn' : '') + (s.blysk && s.blysk.has(p.id) ? ' blysk' : '') + (S.bledy[k] ? ' zle' : '') + '"' + blyskAttr(p.id) + ' data-pid="' + p.id + '">' +
+    const s = st(), o = G.opisWpisu(w), k = G.klucz(p.id, s.dzien), zz = s.zazn.has(p.id), su = zSuwakiem(w, zam);
+    /* Suwak leży poza <label>, w osobnej linii wiersza: dotknięcie go nie zaznacza osoby. */
+    return '<li class="w' + (su ? ' w-su' : '') + (zz ? ' zazn' : '') + (s.blysk && s.blysk.has(p.id) ? ' blysk' : '') + (S.bledy[k] ? ' zle' : '') + '"' + blyskAttr(p.id) + ' data-pid="' + p.id + '">' +
       '<label class="w-gl">' + (zam ? '' : '<input type="checkbox" class="pw" data-f="z' + p.id + '"' + (zz ? ' checked' : '') + ' aria-label="' + esc(G.nazwa(p) + ', ' + o.aria) + '">') +
       '<span class="w-n">' + esc(G.nazwa(p)) + (G.wKolejce(p.id, s.dzien) ? KROPKA : '') + '</span>' +
       '<span class="w-g"><b>' + o.l1 + '</b><small>' + o.l2 + '</small></span></label>' +
-      '<button type="button" class="w-e" data-a="osoba" aria-label="' + (zam ? 'Pokaż' : 'Edytuj') + ' wpis: ' + esc(G.nazwa(p)) + '">' + G.ik('prawo') + '</button>' + G.pasekZmiany(w) + '</li>';
+      '<button type="button" class="w-e" data-a="osoba" aria-label="' + (zam ? 'Pokaż' : 'Edytuj') + ' wpis: ' + esc(G.nazwa(p)) + '">' + G.ik('prawo') + '</button>' + (su ? G.suwak(w, p) : G.pasekZmiany(w)) + '</li>';
   }
   function wierszKomp(p, w, zam) {
     const s = st(), k = G.klucz(p.id, s.dzien), zz = s.zazn.has(p.id), dis = zam ? ' disabled' : '', praca = !w || w.status === 'praca';
@@ -146,7 +150,7 @@
       pole('nadg', w && w.status === 'praca' && (czasy || G.reczny(w)) ? G.fmtH(w.godz_nadg) : '', 'Nadgodziny', (czasy ? 'wyl ' : '') + (w && w.godz_nadg ? 'nadg' : '')) +
       '<td><select class="ti" data-p="status" data-f="st' + p.id + '" aria-label="Status: ' + esc(G.nazwa(p)) + '"' + dis + '><option value="">—</option>' +
       G.STATUSY.map(x => '<option value="' + x + '"' + (w && w.status === x ? ' selected' : '') + '>' + G.ST_L[x] + ' · ' + G.ST_N[x] + '</option>').join('') + '</select></td>' +
-      '<td class="t-pz">' + G.pasekZmiany(w) + '</td>' + pole('uwagi', w ? w.uwagi : '', 'Notatka', 't-uw') + '</tr>';
+      '<td class="t-pz">' + (zSuwakiem(w, zam) ? G.suwak(w, p) : G.pasekZmiany(w)) + '</td>' + pole('uwagi', w ? w.uwagi : '', 'Notatka', 't-uw') + '</tr>';
   }
 
   let wjazd = 0;
@@ -172,11 +176,12 @@
     main.addEventListener('pointerdown', e => {
       g = null;
       if (st().widok !== 'dzien' || G.uklad === 'komp' || G.arkusze.length || e.pointerType === 'mouse' || !e.isPrimary) return;
-      if (e.target.closest('.tab-w,.seg,.narz,input:not(.pw),select,textarea')) return;
+      if (e.target.closest('.tab-w,.seg,.narz,.su,input:not(.pw),select,textarea')) return;
       g = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, dx: 0, akt: false, el: null };
     });
     main.addEventListener('pointermove', e => {
       if (!g || e.pointerId !== g.id) return;
+      if (G.suTrwa && G.suTrwa()) { if (!g.akt) g = null; return; } /* przesuwany jest suwak godzin — dzień się nie zmienia */
       const dx = e.clientX - g.x, dy = e.clientY - g.y;
       if (!g.akt) {
         if (Math.abs(dx) > 12 && Math.abs(dx) > 1.5 * Math.abs(dy)) {
@@ -232,10 +237,13 @@
           (bezWpisu ? '<button type="button" class="b b-dr" data-a="kopiujWczoraj">Skopiuj z wczoraj</button>' : '') + '</div>';
       }
       if (!lista.length) return h + '<div class="pusto"><p>Nikt nie pasuje do filtra</p></div>';
+      /* Jednorazowa podpowiedź o suwaku: znika po „Rozumiem" albo po pierwszym przesunięciu (G.lok.suwak). */
+      const maSuwak = !(G.komp && window.matchMedia('(max-width:1099px)').matches) && lista.some(p => zSuwakiem(G.wpis(p.id, d), zam)); /* wąski komputer: kolumna paska jest ukryta */
+      if (maSuwak && !G.lok.suwak) h += '<p class="su-podp"><span>' + (G.komp ? 'Przeciągnij koniec paska w bok, żeby zmienić godzinę.' : 'Przesuń koniec paska palcem w bok, żeby zmienić godzinę.') + '</span><button type="button" class="b b-dr" data-a="suPodp">Rozumiem</button></p>';
       const grupy = G.GRUPY.filter(g => lista.some(p => p.grupa === g));
       const nagl = g => { const a = wsz.filter(p => p.grupa === g); return G.GRUPA_N[g] + ' · ' + a.filter(p => G.wpis(p.id, d)).length + '/' + a.length; };
       if (G.komp) {
-        h += '<div class="tab-w"><table class="tab tab-dz"><thead><tr><th class="t-c"><span class="sr">Zaznacz</span></th><th>Pracownik</th><th>Start</th><th>Koniec</th><th>Przerwa</th><th>Podst.</th><th>Nadg.</th><th>Status</th><th class="t-pz">Pasek zmiany <small>0–24</small></th><th class="t-not">Notatka</th></tr></thead>';
+        h += '<div class="tab-w"><table class="tab tab-dz"><thead><tr><th class="t-c"><span class="sr">Zaznacz</span></th><th>Pracownik</th><th>Start</th><th>Koniec</th><th>Przerwa</th><th>Podst.</th><th>Nadg.</th><th>Status</th><th class="t-pz">Pasek zmiany <small>' + (zam ? '0–24' : '5–22') + '</small></th><th class="t-not">Notatka</th></tr></thead>';
         grupy.forEach(g => { h += '<tbody><tr class="t-gr"><th colspan="10">' + nagl(g) + '</th></tr>' + lista.filter(p => p.grupa === g).map(p => wierszKomp(p, G.wpis(p.id, d), zam)).join('') + '</tbody>'; });
         h += '</table></div>';
       } else {
@@ -265,6 +273,7 @@
       zbStart(el) { G.zbiorczo('start', el.dataset.v); }, zbKoniec(el) { G.zbiorczo('koniec', el.dataset.v); }, zbZmiana() { G.zbiorczo('zmiana'); },
       zbInne() { arkuszInne(); },
       kalendarz() { kalendarz(); },
+      suPodp() { G.lok.suwak = true; G.zapiszLok(); G.render(); },
       motywPrz() { G.motyw(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); G.render(); },
     },
     /* kier: 1 = dzień później, -1 = wcześniej; podany tylko przy dotyku i przyciskach, więc zmiana z klawiatury nie animuje. */
@@ -388,6 +397,9 @@
     return h + '</dl>' + G.pasekZmiany(w);
   }
 
+  /* Wyliczone godziny w arkuszu osoby; suwak pokazuje ten sam tekst na żywo w trakcie przesuwania. */
+  G.wyliczOpis = w => (G.weekend(w.dzien) ? G.fmtHh(w.godz_nadg) + ' nadg. weekendowych' : G.fmtHh(w.godz_podst) + ' podst. + <em>' + G.fmtHh(w.godz_nadg) + ' nadg.</em>') + (G.nocna(w) ? ' <span class="pl-d">+1 d</span> (zmiana nocna)' : '');
+
   /* ---- arkusz osoby (wpis pojedynczy) ---- */
   G.arkuszOsoby = function (pid, d) {
     const p = G.prac(pid); if (!p) return;
@@ -413,7 +425,7 @@
             h += '<div class="pola2">' + (wk ? pole('rn', 'Nadgodziny weekendowe', w && w.godz_nadg) : pole('rp', 'Godziny podstawowe', w && w.godz_podst) + pole('rn', 'Nadgodziny', w && w.godz_nadg)) + '</div>';
           }
           if (w && (w.godz_podst || w.godz_nadg || (w.start_t && w.koniec_t)))
-            h += '<output class="wylicz">' + (wk ? G.fmtHh(w.godz_nadg) + ' nadg. weekendowych' : G.fmtHh(w.godz_podst) + ' podst. + <em>' + G.fmtHh(w.godz_nadg) + ' nadg.</em>') + (G.nocna(w) ? ' <span class="pl-d">+1 d</span> (zmiana nocna)' : '') + '</output>' + G.pasekZmiany(w);
+            h += '<output class="wylicz">' + G.wyliczOpis(w) + '</output>' + (!reczny && zSuwakiem(w, zam) ? G.suwak(w, p) : G.pasekZmiany(w));
           else if (w && (w.start_t || w.koniec_t)) h += '<output class="wylicz">' + (w.start_t ? 'Zmiana trwa — brak godziny końca' : 'Brak godziny startu') + '</output>';
         }
         h += '<label class="pole"><span>Notatka</span><input name="uw" data-p="uw" data-f="uw" maxlength="120" autocomplete="off" enterkeyhint="done" value="' + esc(w ? w.uwagi : '') + '"' + dis + '></label>';

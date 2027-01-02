@@ -140,7 +140,8 @@
     const el = tlo.firstChild, tr = el.querySelector('.ark-tr'), h = el.querySelector('h2');
     const a = {
       el: el, akcje: o.akcje || {}, zmiana: o.zmiana, wyslanie: o.wyslanie, zamkniety: false,
-      odswiez() { if (a.zamkniety) return; h.innerHTML = typeof o.tytul === 'function' ? o.tytul() : o.tytul; G.zFokusem(tr, () => { const st = tr.scrollTop; tr.innerHTML = o.tresc(a); tr.scrollTop = st; }); },
+      /* suwak godzin w ruchu — patrz G.render; nowy arkusz (jeszcze pusty) rysuje się od razu */
+      odswiez() { if (a.zamkniety) return; if (a.narys && G.suTrwa && G.suTrwa()) { G.suOdloz = true; return; } a.narys = true; h.innerHTML = typeof o.tytul === 'function' ? o.tytul() : o.tytul; G.zFokusem(tr, () => { const st = tr.scrollTop; tr.innerHTML = o.tresc(a); tr.scrollTop = st; }); },
       zamknij(wynik) {
         if (a.zamkniety) return; a.zamkniety = true;
         G.arkusze.splice(G.arkusze.indexOf(a), 1);

@@ -53,6 +53,8 @@
     /* Otwarta edycja komórki w siatce miesiąca: przerysowanie w tle (np. po zapisie) zgubiłoby wpisywany tekst. */
     if (document.querySelector('.siatka .c-in')) { G.renderOdlozony = true; return; }
     G.renderOdlozony = false;
+    /* Przesuwany suwak godzin (js/suwak.js): pasek nie może zostać podmieniony pod palcem. Suwak sam rysuje ekran po geście. */
+    if (G.suTrwa && G.suTrwa()) { G.suOdloz = true; return; }
     const s = G.stan; if (pozycje().indexOf(s.widok) < 0 && !(s.widok in { prac: 1, ust: 1 } && G.wlasciciel())) s.widok = G.komp ? 'miesiac' : 'dzien';
     const w = G.widoki[s.widok], main = $('ekran'), pas = $('pasek');
     rysujNav();

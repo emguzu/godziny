@@ -149,6 +149,51 @@ b.s.st-opieka { color: var(--st-opieka); } b.s.st-nieobecny { color: var(--st-ni
 .pz { position: relative; height: 4px; border-radius: 2px; background: var(--line-soft); overflow: hidden; }
 .pz i { position: absolute; top: 0; bottom: 0; transform-origin: left; }
 .pz-n { background: var(--series); } .pz-x { background: var(--signal); }
+/* ---- suwak godzin (js/suwak.js): pasek zmiany z dwoma uchwytami przesuwanymi w bok ----
+   Położenia idą ze zmiennych --s i --e (start i koniec w % osi), --q = ile % odcinka to godziny w normie (reszta to nadgodziny),
+   --il = liczba działek osi. --su-uw = szerokość celu dotyku uchwytu (44 px), --su-uz = ile uchwyt zachodzi na odcinek,
+   --su-pb = margines osi, w którym mieszczą się uchwyty stojące na samym brzegu. Zwykły pasek .pz zostaje dla wpisów bez suwaka. */
+.su { --su-uw: 44px; --su-uz: 10px; --su-pb: 34px; --su-kw: 14px; --su-kh: 26px; --su-y: 28px; position: relative; min-width: 0; height: 44px; padding: 0 var(--su-pb); touch-action: pan-y; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.su-i { position: relative; height: 100%; }
+.su-i > i { position: absolute; display: block; pointer-events: none; }
+.su-o { left: calc(-1 * var(--su-kw)); right: calc(-1 * var(--su-kw)); top: calc(var(--su-y) - 4px); height: 8px; border-radius: 4px; background: var(--line-soft); }
+.su-d { left: 0; right: 0; top: calc(var(--su-y) - 8px); height: 16px; border-right: 1px solid var(--line); background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px calc(100% / var(--il))); }
+.su-s { left: calc(var(--s) * 1%); width: calc((var(--e) - var(--s)) * 1%); top: calc(var(--su-y) - 6px); height: 12px; border-radius: 3px; background: linear-gradient(90deg, var(--series) calc(var(--q) * 1%), var(--signal) 0); }
+.su-ll { position: absolute; inset: 0; pointer-events: none; }
+.su-l { position: absolute; top: 1px; transform: translateX(-50%); font: 600 .6875rem/12px var(--f-n); color: var(--fg-2); }
+.su-u { position: absolute; top: 0; width: var(--su-uw); height: 100%; touch-action: pan-y; cursor: ew-resize; }
+.su-us { left: calc(var(--s) * 1% - var(--su-uw) + var(--su-uz)); }
+.su-uk { left: calc(var(--e) * 1% - var(--su-uz)); }
+/* gałka: start stoi po lewej stronie odcinka, koniec po prawej, więc nawet przy pół godzinie pracy nie nachodzą na siebie */
+.su-u i { position: absolute; top: calc(var(--su-y) - var(--su-kh) / 2); width: var(--su-kw); height: var(--su-kh); background: var(--surface); border: 2px solid var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.22); pointer-events: none; transition: background-color 80ms; }
+.su-us i { right: var(--su-uz); border-radius: 7px 3px 3px 7px; }
+.su-uk i { left: var(--su-uz); border-radius: 3px 7px 7px 3px; }
+.su-u i::after { content: ''; position: absolute; left: calc(50% - 2.5px); top: calc(50% - 4px); width: 1.5px; height: 8px; border-radius: 1px; background: var(--fg-2); box-shadow: 3.5px 0 0 var(--fg-2); }
+.su-u.su-ciag i { background: var(--fg); }
+.su-u.su-ciag i::after { background: var(--surface); box-shadow: 3.5px 0 0 var(--surface); }
+.su-u:focus-visible { outline: none; }
+.su-u:focus-visible i { outline: 3px solid var(--accent); outline-offset: 2px; }
+.su.su-ciag, .su.su-ciag .su-u { cursor: ew-resize; }
+@media (hover: hover) and (pointer: fine) { .su-u:hover:not(.su-ciag) i { background: var(--line-soft); } }
+/* wiersz z suwakiem: nazwisko i godziny w pierwszej linii, suwak w drugiej (poza <label>, więc nie zaznacza osoby) */
+.w.w-su { flex-wrap: wrap; }
+.w.w-su > .w-gl, .w.w-su > .w-e { min-height: 56px; }
+.w.w-su > .su { flex: 0 0 100%; margin: -6px 0 6px; }
+.tab-dz .t-pz .su { --su-uw: 22px; --su-uz: 5px; --su-pb: 17px; --su-kw: 10px; --su-kh: 20px; --su-y: 22px; height: 34px; margin: 0 -8px; }
+.tab-dz .t-pz .su-l { top: 0; font-size: .625rem; line-height: 11px; }
+.tab-dz .t-pz .su-d { top: calc(var(--su-y) - 6px); height: 12px; }
+.tab-dz .t-pz .su-u i::after { left: calc(50% - 1.75px); box-shadow: 2.5px 0 0 var(--fg-2); }
+.tab-dz .t-pz .su-u.su-ciag i::after { box-shadow: 2.5px 0 0 var(--surface); }
+.ark-tr .wylicz + .su { margin-top: -4px; }
+/* duży podgląd godziny w trakcie przesuwania (nad paskiem, żeby palec go nie zasłaniał) */
+.su-dym { position: fixed; left: 0; top: 0; z-index: 130; min-width: 132px; padding: 8px 16px 10px; border-radius: 18px; background: var(--fg); color: var(--bg); text-align: center; pointer-events: none; box-shadow: 0 8px 24px rgba(0,0,0,.28); will-change: transform; }
+.su-dym[hidden] { display: none; }
+.su-dym small { display: block; font-size: .8125rem; line-height: 1.3; opacity: .85; white-space: nowrap; }
+.su-dym b { display: block; font: 700 3rem/1 var(--f-n); }
+/* jednorazowa podpowiedź nad listą */
+.su-podp { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-1) var(--s-1) var(--s-1) var(--s-3); background: var(--signal-bg); border-radius: var(--r-m); font-size: .9375rem; }
+.su-podp span { flex: 1; min-width: 0; }
+.su-podp .b { flex: none; min-height: 44px; }
 .kropka { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--signal); margin-left: 8px; vertical-align: middle; flex: none; }
 
 /* karty, pola */
@@ -800,7 +845,7 @@ details.arch { color: var(--fg-2); }
   @page { size: A4 landscape; margin: 12mm; }
   :root, :root[data-theme="dark"] { --bg: #fff; --surface: #fff; --surface-2: #fff; --fg: #000; --fg-2: #000; --line: #000; --line-soft: #999; --signal: #000; color-scheme: light; }
   body { background: #fff; color: #000; font-size: 10pt; }
-  .nav, #pasek, #gora, #warstwy, .bez-druku, .pig, .nagl button, .nagl-l, .skok, .gr, .pas, .notka { display: none !important; }
+  .nav, #pasek, #gora, #warstwy, .bez-druku, .pig, .nagl button, .nagl-l, .skok, .gr, .pas, .notka, .su-podp, .su-dym, .su-u { display: none !important; }
   .tresc { margin: 0 !important; padding: 0 !important; max-width: none !important; }
   .nagl { position: static !important; margin: 0 !important; padding: 0 !important; }
   .tylko-druk { display: block; }

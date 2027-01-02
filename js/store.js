@@ -27,7 +27,7 @@
      z wszystkimi i widocznymi kwotami. G.uklad ustawia dopiero app.js, a ten plik wczytuje się wcześniej, więc bierzemy
      tę samą wartość z <html data-uklad>, zapisaną przez skrypt w <head> index.html (te same warunki co ustalUklad()). */
   const komp = (G.uklad || document.documentElement.dataset.uklad) === 'komp';
-  G.lok = Object.assign({ przerwa: 0, krok: 15, grupa: komp ? 'wszyscy' : 'teren', oko: komp, motyw: 'light', baner: false,
+  G.lok = Object.assign({ przerwa: 0, krok: 15, grupa: komp ? 'wszyscy' : 'teren', oko: komp, motyw: 'light', baner: false, suwak: false,
     zmiany: { montaz: ['06:00', '14:00'], malarz: ['06:00', '14:00'], produkcja: ['06:00', '14:00'] } }, LS.get('lok', {}));
   G.zapiszLok = () => LS.set('lok', G.lok);
   /* Kopie danych pobranych z bazy (miesiące, podsumowanie, start). Kolejka niewysłanych zmian zostaje. */
